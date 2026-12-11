@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 4.0)
 project(LT_HelloWorld)
 
 add_executable(LT_HelloWorld main.cpp)

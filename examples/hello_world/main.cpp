@@ -2,5 +2,6 @@ import LunarTelescope;
 
 int main()
 {
-    LT::Greet();
+	LT::LuaState state;
+	state.load_file("helloWorld.lua");
 }

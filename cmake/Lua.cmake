@@ -11,6 +11,6 @@ project(Lua)
 
 include_directories(Lua LT_LUA_DIR)
 
-file(GLOB LUA_SRC ${LT_LUA_DIR}/*.c)
+file(GLOB LUA_SRC ${LT_LUA_DIR}/*.c ${LT_LUA_DIR}/*.h)
 
 add_library(Lua ${LUA_SRC})
