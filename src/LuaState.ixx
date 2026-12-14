@@ -15,6 +15,26 @@ export module LunarTelescope:LuaState;
 
 namespace LT {
 
+	export class LuaState
+	{
+	public:
+		LuaState();
+		~LuaState();
+
+		void load_file(const std::filesystem::path& file);
+
+		template<auto func>
+		void register_func(const std::string& name);
+
+	private:
+		// func_args paramter is used to defer RETURN and ARGS from func
+		template<auto func, typename RETURN, typename... ARGS>
+		void register_func_impl(const std::string& name, RETURN(func_arg)(ARGS...));
+
+	private:
+		lua_State* m_State = nullptr;
+	};
+
 	// Used for retrieving parameters passed from lua code to a C/C++ function
 	template<typename T>
 	void set_arg(lua_State* l, T& t)
@@ -37,70 +57,56 @@ namespace LT {
 		}
 	}
 
-	// Source - https://stackoverflow.com/a/74985611
-	// Posted by S. Gleissner, modified by community. See post 'Timeline' for change history
-	// Retrieved 2026-12-14, License - CC BY-SA 4.0
-	template<typename R, typename... ARGS>
-	static R return_type(R(*)(ARGS...));  // forward declaration only for decltype
-
-	export class LuaState
+	template<auto func>
+	void LuaState::register_func(const std::string& name)
 	{
-	public:
-		LuaState();
-		~LuaState();
+		register_func_impl<func>(name, &func);
+	}
 
-		void load_file(const std::filesystem::path& file);
+	template<auto func, typename RETURN, typename ...ARGS>
+	void LuaState::register_func_impl(const std::string& name, RETURN(func_arg)(ARGS...))
+	{
+		auto caller = [](lua_State* l)
+			{
+				std::tuple<ARGS...> args;
 
-		template<auto func, typename RETURN = void, typename... ARGS>
-		void register_func(const std::string& name)
-		{
-			static_assert(std::is_same_v<RETURN, decltype(return_type(func))>, "Wrong return type");
-
-			auto caller = [](lua_State* l)
-				{
-					std::tuple<ARGS...> args;
-
-					std::apply([&](auto&&... t) 
-						{
-							((
-								set_arg(l, t)
+				std::apply([&](auto&&... t)
+					{
+						((
+							set_arg(l, t)
 							), ...);
-						},
+					},
 					args);
 
-					if constexpr (std::is_same<RETURN, void>::value)
+				if constexpr (std::is_same<RETURN, void>::value)
+				{
+					std::apply(func, args);
+					return 0;
+				}
+				else
+				{
+					if constexpr (std::is_same<RETURN, bool>::value)
 					{
-						std::apply(func, args);
-						return 0;
+						lua_pushboolean(l, std::apply(func, args));
 					}
-					else
+					else if constexpr (std::is_integral<RETURN>::value)
 					{
-						if constexpr (std::is_same<RETURN, bool>::value)
-						{
-							lua_pushboolean(l, std::apply(func, args));
-						}
-						else if constexpr (std::is_integral<RETURN>::value)
-						{
-							lua_pushinteger(l, std::apply(func, args));
-						}
-						else if constexpr (std::is_floating_point<RETURN>::value)
-						{
-							lua_pushnumber(l, std::apply(func, args));
-						}
-						else if constexpr (std::is_same<RETURN, std::string>::value)
-						{
-							lua_pushstring(l, std::apply(func, args).c_str());
-						}
-						return 1;	
+						lua_pushinteger(l, std::apply(func, args));
 					}
-				};
+					else if constexpr (std::is_floating_point<RETURN>::value)
+					{
+						lua_pushnumber(l, std::apply(func, args));
+					}
+					else if constexpr (std::is_same<RETURN, std::string>::value)
+					{
+						lua_pushstring(l, std::apply(func, args).c_str());
+					}
+					return 1;
+				}
+			};
 
-			lua_pushcfunction(m_State, caller);
-			lua_setglobal(m_State, name.c_str());
-		}
-
-	private:
-		lua_State* m_State = nullptr;
-	};
+		lua_pushcfunction(m_State, caller);
+		lua_setglobal(m_State, name.c_str());
+	}
 
 }
