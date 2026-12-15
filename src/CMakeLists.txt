@@ -11,9 +11,11 @@ target_sources(LunarTelescope
 	FILES
 		"LunarTelescope.ixx"
 		"LuaState.ixx"
+		"LuaTable.ixx"
+		"LuaStateData.ixx"
 	PRIVATE
 		"LuaState.cpp"
-)
+ )
 
 target_link_libraries(LunarTelescope PRIVATE Lua)
 set_property(TARGET LunarTelescope PROPERTY CXX_STANDARD 23)

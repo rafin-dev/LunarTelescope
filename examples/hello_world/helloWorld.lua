@@ -1,4 +1,4 @@
-print(testing("Test"))
+print(testing("Test", 52, 89.6))
 print(10)
 io.write("Type your name: ")
 name = io.read()

@@ -35,13 +35,20 @@ namespace LT {
 
 	LuaState::~LuaState()
 	{
+		auto* data = get_state_data();
+
 		// When a ref is destroyed, the lua_State is not destroyed
 		if (m_IsRef)
 		{
+			data->DependantObjectsCount -= 1;
 			return;
 		}
 
-		auto* data = get_state_data();
+		if (data->DependantObjectsCount != 0)
+		{
+			throw std::logic_error("Destroying LuaState while dependant objects exist!");
+		}
+
 		data->~LuaStateData();
 
 		lua_close(m_State);
@@ -62,13 +69,19 @@ namespace LT {
 	{
 		m_State = lState;
 		m_IsRef = true;
+
+		auto* data = get_state_data();
+		data->DependantObjectsCount += 1;
 	}
 
 	LuaStateData* LuaState::get_state_data()
 	{
 		lua_pushstring(m_State, LuaStateData::DataKey);
 		lua_gettable(m_State, LUA_REGISTRYINDEX);
-		return reinterpret_cast<LuaStateData*>(lua_touserdata(m_State, -1));
+		auto data = reinterpret_cast<LuaStateData*>(lua_touserdata(m_State, -1));
+		// Return stack to its previous state
+		lua_pop(m_State, 1);
+		return data;
 	}
 
 }

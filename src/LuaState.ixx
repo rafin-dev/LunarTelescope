@@ -11,26 +11,13 @@ extern "C" {
 #include <functional>
 #include <type_traits>
 #include <optional>
+#include <typeindex>
 
 export module LunarTelescope:LuaState;
 
+import :LuaStateData;
+
 namespace LT {
-
-	// Struct to be stored in the lua registry
-	// Allowing it to be retrived using the underlying lua_State 
-	struct LuaStateData
-	{
-		LuaStateData() = default;
-		~LuaStateData() = default;
-
-		// Key for the lua userData in the registry holding this struct
-		// TODO: add compile option to enable safety checks preventing this registry entry from being
-		//       modified by outside code, disabled by default to avoid string comparison on every registry use
-		static constexpr const char* DataKey = "LunarTelescopeStateData";
-		
-		// Placeholder value for the struct
-		uint32_t FooValue;
-	};
 
 	export class LuaState
 	{
@@ -77,27 +64,32 @@ namespace LT {
 
 	// Used for retrieving parameters passed from lua code to a C/C++ function
 	template<typename T>
-	void set_arg(lua_State* l, LuaState* lunarState, T& t)
+	void set_arg(lua_State* l, LuaState* lunarState, T& t, int index)
 	{
 		if constexpr (std::is_same<T, LuaState*>::value)
 		{
+			if (index != 1)
+			{
+				throw std::logic_error("LuaState* can only be the first parameter of a function");
+			}
 			t = lunarState;
+			return;
 		}
 		else if constexpr (std::is_same<T, bool>::value)
 		{
-			t = lua_toboolean(l, 1);
+			t = lua_toboolean(l, index);
 		}
 		else if constexpr (std::is_integral<T>::value)
 		{
-			t = lua_tointeger(l, 1);
+			t = lua_tointeger(l, index);
 		}
 		else if constexpr (std::is_floating_point<T>::value)
 		{
-			t = lua_tonumber(l, 1);
+			t = lua_tonumber(l, index);
 		}
 		else if constexpr (std::is_same<T, std::string>::value)
 		{
-			t = std::string(lua_tostring(l, 1));
+			t = std::string(lua_tostring(l, index));
 		}
 		else
 		{
@@ -228,42 +220,47 @@ namespace LT {
 			return std::nullopt;
 		}
 
+		std::optional<T> value;
 		if constexpr (std::is_same<T, bool>::value)
 		{
 			if (!lua_isboolean(m_State, -1))
 			{
-				return std::nullopt;
+				value = std::nullopt;
 			}
-			return lua_toboolean(m_State, -1);
+			
+			value = lua_toboolean(m_State, -1);
 		}
 		else if constexpr (std::is_integral<T>::value)
 		{
 			if (!lua_isinteger(m_State, -1))
 			{
-				return std::nullopt;
+				value = std::nullopt;
 			}
-			return lua_tointeger(m_State, -1);
+			value = lua_tointeger(m_State, -1);
 		}
 		else if constexpr (std::is_floating_point<T>::value)
 		{
 			if (!lua_isnumber(m_State, -1))
 			{
-				return std::nullopt;
+				value = std::nullopt;
 			}
-			return lua_tonumber(m_State, -1);
+			value = lua_tonumber(m_State, -1);
 		}
 		else if constexpr (std::is_same<T, std::string>::value)
 		{
 			if (!lua_isstring(m_State, -1))
 			{
-				return std::nullopt;
+				value = std::nullopt;
 			}
-			return std::string(lua_tostring(m_State, -1));
+			value = std::string(lua_tostring(m_State, -1));
 		}
 		else
 		{
 			static_assert(false, "Invalid type");
 		}
+
+		lua_pop(m_State, 1);
+		return value;
 	}
 
 	template<typename T>
@@ -273,7 +270,7 @@ namespace LT {
 
 		// TODO: check if userData type has been registred
 
-		// TODO: retrieve userData and type check metatable before returning
+		// TODO: retrieve userData and type check metatable and pop before returning
 	}
 
 	template<typename T>
@@ -315,7 +312,20 @@ namespace LT {
 				auto lunarState = LuaState(l);
 				std::tuple<ARGS...> args;
 
-				std::apply([&](auto&&... t) { ((set_arg(l, &lunarState, t)), ...); }, args);
+				std::apply([&](auto&&... t) { int i = 0; ((set_arg(l, &lunarState, t, i += 1)), ...); }, args);
+				constexpr auto pack_size = std::tuple_size<decltype(args)>::value;
+				if constexpr (pack_size)
+				{
+					if constexpr (std::is_same<std::tuple_element<0, decltype(args)>, LuaState*>::value)
+					{
+						lua_pop(l, pack_size - 1);
+					}
+					else
+					{
+						lua_pop(l, pack_size);
+					}
+				}
+				
 
 				if constexpr (std::is_same<RETURN, void>::value)
 				{
