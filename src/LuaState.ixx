@@ -10,8 +10,7 @@ extern "C" {
 #include <tuple>
 #include <functional>
 #include <type_traits>
-#include <atomic>
-#include <memory>
+#include <optional>
 
 export module LunarTelescope:LuaState;
 
@@ -25,6 +24,8 @@ namespace LT {
 		~LuaStateData() = default;
 
 		// Key for the lua userData in the registry holding this struct
+		// TODO: add compile option to enable safety checks preventing this registry entry from being
+		//       modified by outside code, disabled by default to avoid string comparison on every registry use
 		static constexpr const char* DataKey = "LunarTelescopeStateData";
 		
 		// Placeholder value for the struct
@@ -47,6 +48,16 @@ namespace LT {
 
 		template<typename R = void, typename... ARGS>
 		R call_func(const std::string& name, ARGS... args);
+
+		template<typename T>
+		std::optional<T> get_global_variable(const std::string& name);
+		// Used for getting userData
+		// TODO: userData
+		template<typename T>
+		T* get_global_variable(const std::string& name);
+
+		template<typename T>
+		void set_global_variable(const std::string& name, const T& value);
 
 	private:
 		LuaState(lua_State* lState);
@@ -206,6 +217,94 @@ namespace LT {
 			lua_pop(m_State, 1);
 			return return_value;
 		}
+	}
+
+	template<typename T>
+	std::optional<T> LuaState::get_global_variable(const std::string& name)
+	{
+		lua_getglobal(m_State, name.c_str());
+		if (lua_isnil(m_State, -1))
+		{
+			return std::nullopt;
+		}
+
+		if constexpr (std::is_same<T, bool>::value)
+		{
+			if (!lua_isboolean(m_State, -1))
+			{
+				return std::nullopt;
+			}
+			return lua_toboolean(m_State, -1);
+		}
+		else if constexpr (std::is_integral<T>::value)
+		{
+			if (!lua_isinteger(m_State, -1))
+			{
+				return std::nullopt;
+			}
+			return lua_tointeger(m_State, -1);
+		}
+		else if constexpr (std::is_floating_point<T>::value)
+		{
+			if (!lua_isnumber(m_State, -1))
+			{
+				return std::nullopt;
+			}
+			return lua_tonumber(m_State, -1);
+		}
+		else if constexpr (std::is_same<T, std::string>::value)
+		{
+			if (!lua_isstring(m_State, -1))
+			{
+				return std::nullopt;
+			}
+			return std::string(lua_tostring(m_State, -1));
+		}
+		else
+		{
+			static_assert(false, "Invalid type");
+		}
+	}
+
+	template<typename T>
+	T* LuaState::get_global_variable(const std::string& name)
+	{
+		static_assert(false, "UserData not implemented yet");
+
+		// TODO: check if userData type has been registred
+
+		// TODO: retrieve userData and type check metatable before returning
+	}
+
+	template<typename T>
+	void LuaState::set_global_variable(const std::string& name, const T& value)
+	{
+		if constexpr (std::is_same<T, bool>::value)
+		{
+			lua_pushboolean(m_State, value);
+		}
+		else if constexpr (std::is_integral<T>::value)
+		{
+			lua_pushinteger(m_State, value);
+		}
+		else if constexpr (std::is_floating_point<T>::value)
+		{
+			lua_pushnumber(m_State, value);
+		}
+		else if constexpr (std::is_same<T, std::string>::value)
+		{
+			lua_pushstring(m_State, value.c_str());
+		}
+		else if constexpr (std::is_pointer<T>::value)
+		{
+			static_assert(false, "UserData is not manipulated via set_global_vartiable");
+		}
+		else
+		{
+			static_assert(false, "Invalid global variable type");
+		}
+
+		lua_setglobal(m_State, name.c_str());
 	}
 
 	template<auto func, typename RETURN, typename ...ARGS>
