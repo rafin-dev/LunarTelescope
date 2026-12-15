@@ -10,16 +10,35 @@ extern "C" {
 #include <tuple>
 #include <functional>
 #include <type_traits>
+#include <atomic>
+#include <memory>
 
 export module LunarTelescope:LuaState;
 
 namespace LT {
+
+	// Struct to be stored in the lua registry
+	// Allowing it to be retrived using the underlying lua_State 
+	struct LuaStateData
+	{
+		LuaStateData() = default;
+		~LuaStateData() = default;
+
+		// Key for the lua userData in the registry holding this struct
+		static constexpr const char* DataKey = "LunarTelescopeStateData";
+		
+		// Placeholder value for the struct
+		uint32_t FooValue;
+	};
 
 	export class LuaState
 	{
 	public:
 		LuaState();
 		~LuaState();
+
+		LuaState(const LuaState& state) = delete;
+		LuaState& operator=(const LuaState& state) = delete;
 
 		void load_file(const std::filesystem::path& file);
 
@@ -30,18 +49,30 @@ namespace LT {
 		R call_func(const std::string& name, ARGS... args);
 
 	private:
-		// func_args paramter is used to defer RETURN and ARGS from func
+		LuaState(lua_State* lState);
+
+		// func_args parameter is used to defer RETURN and ARGS from func
 		template<auto func, typename RETURN, typename... ARGS>
 		void register_func_impl(const std::string& name, RETURN(func_arg)(ARGS...));
 
+		LuaStateData* get_state_data();
+
 		lua_State* m_State = nullptr;
+
+		// Indicates wether the object is a reference created to be passed 
+		// to a C/C++ function called by lua
+		bool m_IsRef = false;
 	};
 
 	// Used for retrieving parameters passed from lua code to a C/C++ function
 	template<typename T>
-	void set_arg(lua_State* l, T& t)
+	void set_arg(lua_State* l, LuaState* lunarState, T& t)
 	{
-		if constexpr (std::is_same<T, bool>::value)
+		if constexpr (std::is_same<T, LuaState*>::value)
+		{
+			t = lunarState;
+		}
+		else if constexpr (std::is_same<T, bool>::value)
 		{
 			t = lua_toboolean(l, 1);
 		}
@@ -119,6 +150,10 @@ namespace LT {
 				{
 					lua_pushstring(m_State, args.c_str());
 				}
+				else if constexpr (std::is_same<decltype(args), const char*>::value)
+				{
+					lua_pushstring(m_State, args);
+				}
 				else
 				{
 					static_assert(false, "Invalid argument");
@@ -178,9 +213,10 @@ namespace LT {
 	{
 		auto caller = [](lua_State* l)
 			{
+				auto lunarState = LuaState(l);
 				std::tuple<ARGS...> args;
 
-				std::apply([&](auto&&... t) { ((set_arg(l, t)), ...); }, args);
+				std::apply([&](auto&&... t) { ((set_arg(l, &lunarState, t)), ...); }, args);
 
 				if constexpr (std::is_same<RETURN, void>::value)
 				{

@@ -8,3 +8,5 @@ function lua_fun(x)
 	print("WOWIE " .. x)
 	return 100
 end
+
+test2()
