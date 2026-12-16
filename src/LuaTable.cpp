@@ -1,0 +1,104 @@
+module;
+
+extern "C" {
+#include <lua.h>
+#include <lauxlib.h>
+}
+
+#include <format>
+#include <variant>
+#include <string>
+#include <stdexcept>
+
+module LunarTelescope;
+
+import :LuaStateData;
+
+namespace LT {
+
+	LuaTable::LuaTable(const LuaTable& table)
+	{
+		m_State = table.m_State;
+		m_Identifier = table.m_Identifier;
+		m_StateData = table.m_StateData;
+
+		m_StateData->DependantObjectsCount += 1;
+
+		if (!m_Identifier.has_value())
+		{
+			lua_pushvalue(m_State, table.get_stack_table_index());
+
+			for (auto& ite : m_StateData->StackTablePositions)
+			{
+				ite.second -= 1;
+			}
+			m_StateData->StackTablePositions.insert(std::pair(reinterpret_cast<std::intptr_t>(this), -1));
+		}
+	}
+
+	LuaTable::~LuaTable()
+	{
+		m_StateData->DependantObjectsCount -= 1;
+
+		if (false)
+		{
+			auto currentIte = m_StateData->StackTablePositions.find(reinterpret_cast<std::intptr_t>(this));
+			auto idx = currentIte->second;
+			m_StateData->StackTablePositions.erase(currentIte);
+
+			lua_remove(m_State, idx);
+
+			// Adjust remaining indexes due to removal
+			for (auto& ite : m_StateData->StackTablePositions)
+			{
+				if (ite.second < idx)
+				{
+					ite.second += 1;
+				}
+			}
+		}
+	}
+
+	LuaTable::LuaTable(lua_State* state, const std::string& name)
+	{
+		m_State = state;
+
+		m_StateData = LuaStateData::get_state_data(m_State);
+		m_StateData->DependantObjectsCount += 1;
+
+		lua_getglobal(m_State, name.c_str());
+		if (!lua_istable(m_State, -1))
+		{
+			lua_pop(m_State, 1);
+			throw std::logic_error(std::format("Global {} is not a table", name));
+		}
+		lua_pop(m_State, 1);
+
+		m_Identifier = name;
+	}
+
+	LuaTable::LuaTable(lua_State* state)
+	{
+		m_State = state;
+
+		m_StateData = LuaStateData::get_state_data(m_State);
+		m_StateData->DependantObjectsCount += 1;
+
+		if (!lua_istable(m_State, -1))
+		{
+			throw std::logic_error("Top of the stack is not a table");
+		}
+
+		for (auto& ite : m_StateData->StackTablePositions)
+		{
+			ite.second -= 1;
+		}
+		m_StateData->StackTablePositions.insert(std::pair(reinterpret_cast<std::intptr_t>(this), -1));
+	}
+
+	int LuaTable::get_stack_table_index() const
+	{
+		return m_StateData->StackTablePositions.at(reinterpret_cast<std::intptr_t>(this));
+	}
+
+}

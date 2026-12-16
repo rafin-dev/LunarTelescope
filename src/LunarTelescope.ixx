@@ -1,4 +1,4 @@
 export module LunarTelescope;
 
 export import :LuaState;
-//export import :LuaTable;
+export import :LuaTable;

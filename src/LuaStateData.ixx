@@ -1,5 +1,10 @@
 module;
 
+extern "C" {
+#include <lua.h>
+}
+
+#include <unordered_map>
 #include <cstdint>
 
 export module LunarTelescope:LuaStateData;
@@ -21,6 +26,11 @@ namespace LT {
 		// Number of instances that require the LuaState to be valid (e.g. LuaTable, ref to main LuaState, etc...)
 		// Used when destroying LuaState to throw if there's any left
 		int32_t DependantObjectsCount = 0;
+
+		// Used by LuaTable objects representing a stack table
+		std::unordered_map<std::intptr_t, int> StackTablePositions;
+
+		static LuaStateData* get_state_data(lua_State* state);
 	};
 
 }

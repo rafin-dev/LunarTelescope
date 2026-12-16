@@ -13,6 +13,8 @@ extern "C" {
 
 module LunarTelescope;
 
+import :LuaStateData;
+
 namespace LT {
 
 	LuaState::LuaState()
@@ -31,22 +33,19 @@ namespace LT {
 		lua_settable(m_State, LUA_REGISTRYINDEX);
 		// in-place constructor call
 		new (data) LuaStateData();
+
+		m_StateData = reinterpret_cast<LuaStateData*>(data);
 	}
 
 	LuaState::~LuaState()
 	{
-		auto* data = get_state_data();
+		auto* data = LuaStateData::get_state_data(m_State);
 
 		// When a ref is destroyed, the lua_State is not destroyed
 		if (m_IsRef)
 		{
 			data->DependantObjectsCount -= 1;
 			return;
-		}
-
-		if (data->DependantObjectsCount != 0)
-		{
-			throw std::logic_error("Destroying LuaState while dependant objects exist!");
 		}
 
 		data->~LuaStateData();
@@ -70,17 +69,17 @@ namespace LT {
 		m_State = lState;
 		m_IsRef = true;
 
-		auto* data = get_state_data();
-		data->DependantObjectsCount += 1;
+		m_StateData = LuaStateData::get_state_data(m_State);
+		m_StateData->DependantObjectsCount += 1;
 	}
 
-	LuaStateData* LuaState::get_state_data()
+	LuaStateData* LuaStateData::get_state_data(lua_State* state)
 	{
-		lua_pushstring(m_State, LuaStateData::DataKey);
-		lua_gettable(m_State, LUA_REGISTRYINDEX);
-		auto data = reinterpret_cast<LuaStateData*>(lua_touserdata(m_State, -1));
+		lua_pushstring(state, LuaStateData::DataKey);
+		lua_gettable(state, LUA_REGISTRYINDEX);
+		auto data = reinterpret_cast<LuaStateData*>(lua_touserdata(state, -1));
 		// Return stack to its previous state
-		lua_pop(m_State, 1);
+		lua_pop(state, 1);
 		return data;
 	}
 

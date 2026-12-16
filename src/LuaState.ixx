@@ -16,6 +16,7 @@ extern "C" {
 export module LunarTelescope:LuaState;
 
 import :LuaStateData;
+import :LuaTable;
 
 namespace LT {
 
@@ -33,15 +34,14 @@ namespace LT {
 		template<auto func>
 		void register_func(const std::string& name);
 
+		template<typename R, typename... ARGS>
+		std::optional<R> call_func(const std::string& name, ARGS... args);
+
 		template<typename R = void, typename... ARGS>
-		R call_func(const std::string& name, ARGS... args);
+		void call_func_no_ret(const std::string& name, ARGS... args);
 
 		template<typename T>
 		std::optional<T> get_global_variable(const std::string& name);
-		// Used for getting userData
-		// TODO: userData
-		template<typename T>
-		T* get_global_variable(const std::string& name);
 
 		template<typename T>
 		void set_global_variable(const std::string& name, const T& value);
@@ -53,9 +53,8 @@ namespace LT {
 		template<auto func, typename RETURN, typename... ARGS>
 		void register_func_impl(const std::string& name, RETURN(func_arg)(ARGS...));
 
-		LuaStateData* get_state_data();
-
 		lua_State* m_State = nullptr;
+		LuaStateData* m_StateData = nullptr;
 
 		// Indicates wether the object is a reference created to be passed 
 		// to a C/C++ function called by lua
@@ -63,14 +62,14 @@ namespace LT {
 	};
 
 	// Used for retrieving parameters passed from lua code to a C/C++ function
-	template<typename T>
+	template<int count, typename T>
 	void set_arg(lua_State* l, LuaState* lunarState, T& t, int index)
 	{
 		if constexpr (std::is_same<T, LuaState*>::value)
 		{
-			if (index != 1)
+			if (std::abs(index) != count)
 			{
-				throw std::logic_error("LuaState* can only be the first parameter of a function");
+				throw std::logic_error("LuaState* can only be the last parameter of a function");
 			}
 			t = lunarState;
 			return;
@@ -131,8 +130,10 @@ namespace LT {
 	}
 
 	template<typename R, typename ...ARGS>
-	R LuaState::call_func(const std::string& name, ARGS... args)
+	std::optional<R> LuaState::call_func(const std::string& name, ARGS... args)
 	{
+		static_assert(!std::is_void<R>::value, "call_func requires a return type, use call_func_no_return instead");
+
 		lua_getglobal(m_State, name.c_str());
 
 		([&]
@@ -165,49 +166,91 @@ namespace LT {
 		...);
 
 		// (lua_State*, argument count, wether it has a return value, ...)
-		if (lua_pcall(m_State, sizeof...(ARGS), !(std::is_same<R, void>::value), 0) != 0)
+		if (lua_pcall(m_State, sizeof...(ARGS), 1, 0) != 0)
 		{
 			throw new std::runtime_error (std::format("Error at lua function {}: {}", 
 				name, lua_tostring(m_State, -1)));
 		}
 
-		if constexpr (std::is_same<R, void>::value)
+		std::optional<R> return_value = std::nullopt;
+		if constexpr (std::is_integral<R>::value)
 		{
-			return;
+			if (lua_isinteger(m_State, -1))
+			{
+				return_value = lua_tointeger(m_State, -1);
+			}
+		}
+		else if constexpr (std::is_floating_point<R>::value)
+		{
+			if (lua_isnumber(m_State, -1))
+			{
+				return_value = lua_tonumber(m_State, -1);
+			}
+		}
+		else if constexpr (std::is_same<R, std::string>::value)
+		{
+			if (lua_isstring(m_State, -1))
+			{
+				return_value = lua_tostring(m_State, -1);
+			}
+		}
+		else if constexpr (std::is_same<R, LuaTable>::value)
+		{
+			if (lua_istable(m_State, -1))
+			{
+				return_value.emplace(LuaTable(m_State));
+
+				// Copy the ref to account for poping
+				lua_pushvalue(m_State, -1);
+			}
 		}
 		else
 		{
-			R return_value;
-			if constexpr (std::is_integral<R>::value)
+			static_assert(false, "Invalid lua return type");
+		}
+		lua_pop(m_State, 1);
+		return return_value;
+	}
+
+
+	template<typename R, typename ...ARGS>
+	void LuaState::call_func_no_ret(const std::string& name, ARGS... args)
+	{
+		lua_getglobal(m_State, name.c_str());
+
+		([&]
 			{
-				if (!lua_isinteger(m_State, -1))
+				if constexpr (std::is_same<decltype(args), bool>::value)
 				{
-					throw std::runtime_error(std::format("Lua function {} expected to return an integer!", name));
+					lua_pushboolean(m_State, args);
 				}
-				return_value = lua_tointeger(m_State, -1);
-			}
-			else if constexpr (std::is_floating_point<R>::value)
-			{
-				if (!lua_isnumber(m_State, -1))
+				else if constexpr (std::is_integral<decltype(args)>::value)
 				{
-					throw std::runtime_error(std::format("Lua function {} expected to return a number!", name));
+					lua_pushinteger(m_State, args);
 				}
-				return_value = lua_tonumber(m_State, -1);
-			}
-			else if constexpr (std::is_same<R, std::string>::value)
-			{
-				if (!lua_isstring(m_State, -1))
+				else if constexpr (std::is_floating_point<decltype(args)>::value)
 				{
-					throw std::runtime_error(std::format("Lua function {} expected to return a string!", name));
+					lua_pushnumber(m_State, args);
 				}
-				return_value = lua_tostring(m_State, -1);
-			}
-			else
-			{
-				static_assert(false, "Invalid lua return type");
-			}
-			lua_pop(m_State, 1);
-			return return_value;
+				else if constexpr (std::is_same<decltype(args), std::string>::value)
+				{
+					lua_pushstring(m_State, args.c_str());
+				}
+				else if constexpr (std::is_same<decltype(args), const char*>::value)
+				{
+					lua_pushstring(m_State, args);
+				}
+				else
+				{
+					static_assert(false, "Invalid argument");
+				}
+			} (),
+				...);
+
+		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != 0)
+		{
+			throw new std::runtime_error(std::format("Error at lua function {}: {}",
+				name, lua_tostring(m_State, -1)));
 		}
 	}
 
@@ -217,42 +260,45 @@ namespace LT {
 		lua_getglobal(m_State, name.c_str());
 		if (lua_isnil(m_State, -1))
 		{
+			lua_pop(m_State, 1);
 			return std::nullopt;
 		}
 
-		std::optional<T> value;
+		std::optional<T> value = std::nullopt;
 		if constexpr (std::is_same<T, bool>::value)
 		{
-			if (!lua_isboolean(m_State, -1))
+			if (lua_isboolean(m_State, -1))
 			{
-				value = std::nullopt;
+				value = lua_toboolean(m_State, -1);
 			}
-			
-			value = lua_toboolean(m_State, -1);
 		}
 		else if constexpr (std::is_integral<T>::value)
 		{
-			if (!lua_isinteger(m_State, -1))
+			if (lua_isinteger(m_State, -1))
 			{
-				value = std::nullopt;
+				value = lua_tointeger(m_State, -1);
 			}
-			value = lua_tointeger(m_State, -1);
 		}
 		else if constexpr (std::is_floating_point<T>::value)
 		{
-			if (!lua_isnumber(m_State, -1))
+			if (lua_isnumber(m_State, -1))
 			{
-				value = std::nullopt;
+				value = lua_tonumber(m_State, -1);
 			}
-			value = lua_tonumber(m_State, -1);
 		}
 		else if constexpr (std::is_same<T, std::string>::value)
 		{
-			if (!lua_isstring(m_State, -1))
+			if (lua_isstring(m_State, -1))
 			{
-				value = std::nullopt;
+				value = std::string(lua_tostring(m_State, -1));
 			}
-			value = std::string(lua_tostring(m_State, -1));
+		}
+		else if constexpr (std::is_same<T, LuaTable>::value)
+		{
+			if (lua_istable(m_State, -1))
+			{
+				value.emplace(LuaTable(m_State, name));
+			}
 		}
 		else
 		{
@@ -261,16 +307,6 @@ namespace LT {
 
 		lua_pop(m_State, 1);
 		return value;
-	}
-
-	template<typename T>
-	T* LuaState::get_global_variable(const std::string& name)
-	{
-		static_assert(false, "UserData not implemented yet");
-
-		// TODO: check if userData type has been registred
-
-		// TODO: retrieve userData and type check metatable and pop before returning
 	}
 
 	template<typename T>
@@ -312,20 +348,7 @@ namespace LT {
 				auto lunarState = LuaState(l);
 				std::tuple<ARGS...> args;
 
-				std::apply([&](auto&&... t) { int i = 0; ((set_arg(l, &lunarState, t, i += 1)), ...); }, args);
-				constexpr auto pack_size = std::tuple_size<decltype(args)>::value;
-				if constexpr (pack_size)
-				{
-					if constexpr (std::is_same<std::tuple_element<0, decltype(args)>, LuaState*>::value)
-					{
-						lua_pop(l, pack_size - 1);
-					}
-					else
-					{
-						lua_pop(l, pack_size);
-					}
-				}
-				
+				std::apply([&](auto&&... t) { int i = 0; ((set_arg<sizeof...(ARGS)>(l, &lunarState, t, i -= 1)), ...); }, args);
 
 				if constexpr (std::is_same<RETURN, void>::value)
 				{
