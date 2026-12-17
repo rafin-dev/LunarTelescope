@@ -20,7 +20,7 @@ test2()
 hello = {}
 hello.hi = 52
 
-function use_table(lTable)
-	--print("global: " .. gTable.hi)
+function use_table(gTable, lTable)
+	print("global: " .. gTable.hi)
 	print("local: " .. lTable.test)
 end

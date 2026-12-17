@@ -19,8 +19,6 @@ namespace LT {
 
 	LuaTable::LuaTable(const LuaTable& table)
 	{
-		std::cout << "Table copied" << std::endl;
-
 		m_State = table.m_State;
 		m_StateData = table.m_StateData;
 		m_Identifier = table.m_Identifier;

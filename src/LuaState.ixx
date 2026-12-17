@@ -38,15 +38,15 @@ namespace LT {
 		std::optional<R> call_func(const std::string& name, ARGS... args);
 
 		template<typename R = void, typename... ARGS>
-		void call_func_no_ret(const std::string& name, ARGS... args);
+		void call_func_no_ret(const std::string& name, const ARGS&... args);
 
 		template<typename T>
 		std::optional<T> get_global_variable(const std::string& name);
 
 		template<typename T>
 		void set_global_variable(const std::string& name, const T& value);
-		template<typename T>
-		void set_global_variable(const std::string& name, const LuaTable& table);
+		template<>
+		void set_global_variable<LuaTable>(const std::string& name, const LuaTable& table);
 
 		LuaTable new_table();
 
@@ -138,27 +138,28 @@ namespace LT {
 		{
 			idx += 1;
 
-			if constexpr (std::is_same<decltype(args), bool>::value)
+			using arg_type = decltype(args);
+			if constexpr (std::is_same<arg_type, bool>::value)
 			{
 				lua_pushboolean(state, args);
 			}
-			else if constexpr (std::is_integral<decltype(args)>::value)
+			else if constexpr (std::is_integral<arg_type>::value)
 			{
 				lua_pushinteger(state, args);
 			}
-			else if constexpr (std::is_floating_point<decltype(args)>::value)
+			else if constexpr (std::is_floating_point<arg_type>::value)
 			{
 				lua_pushnumber(state, args);
 			}
-			else if constexpr (std::is_same<decltype(args), std::string>::value)
+			else if constexpr (std::is_same<arg_type, std::string>::value)
 			{
 				lua_pushstring(state, args.c_str());
 			}
-			else if constexpr (std::is_same<decltype(args), const char*>::value)
+			else if constexpr (std::is_same<arg_type, const char*>::value)
 			{
 				lua_pushstring(state, args);
 			}
-			else if constexpr (std::is_same<decltype(args), LuaTable>::value)
+			else if constexpr (std::is_same<arg_type, LuaTable>::value)
 			{
 				if (args.is_global())
 				{
@@ -250,7 +251,7 @@ namespace LT {
 
 
 	template<typename R, typename ...ARGS>
-	void LuaState::call_func_no_ret(const std::string& name, ARGS... args)
+	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args)
 	{
 		lua_getglobal(m_State, name.c_str());
 		if (!lua_isfunction(m_State, -1))
@@ -262,8 +263,9 @@ namespace LT {
 
 		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != LUA_OK)
 		{
+			auto err = lua_tostring(m_State, -1);
 			throw new std::runtime_error(std::format("Error at lua function {}: {}",
-				name, lua_tostring(m_State, -1)));
+				name, err));
 		}
 	}
 
@@ -353,8 +355,8 @@ namespace LT {
 		lua_setglobal(m_State, name.c_str());
 	}
 
-	template<typename T>
-	void LuaState::set_global_variable(const std::string& name, const LuaTable& table)
+	template<>
+	void LuaState::set_global_variable<LuaTable>(const std::string& name, const LuaTable& table)
 	{
 		// Make table top of stack
 		if (table.is_global())
