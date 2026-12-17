@@ -12,7 +12,7 @@ std::string testing(std::string str, int a, float b)
 
 void testing2(LT::LuaState* state)
 {
-	state->call_func_no_ret("lua_fun", 999);
+	//state->call_func_no_ret("lua_fun", 999);
 }
 
 int main()
@@ -26,12 +26,14 @@ int main()
 		{
 			auto table = state.get_global_variable<LT::LuaTable>("hello");
 			std::cout << *table->get_field<const char*, int>("hi") << std::endl;
-		}
-		{
-			auto table = state.call_func<LT::LuaTable>("ret_table");
-			std::cout << *table->get_field<const char*, std::string>("test") << std::endl;
+
+			auto localTable = state.call_func<LT::LuaTable>("ret_table");
+			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
+
+			state.call_func_no_ret("use_table", *localTable);
 		}
 		std::cout << *state.call_func<int>("lua_fun", 10) << std::endl;
+		state.close_state();
 	}
 	catch (std::exception& e)
 	{

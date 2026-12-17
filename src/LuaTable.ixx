@@ -15,17 +15,23 @@ import :LuaStateData;
 
 namespace LT {
 
+	template<typename... ARGS>
+	void push_args(lua_State* state, ARGS... args);
+
 	// To be used when passing table as argument or value to set variable
 	export struct LUA_TABLE_ARG {};
 
 	export class LuaTable
 	{
 	public:
+		// TODO: move operator and constructor
 		LuaTable(const LuaTable& table);
 		~LuaTable();
 
 		template<typename K, typename V>
 		std::optional<V> get_field(const K& key);
+
+		bool is_global() const { return m_Identifier.has_value(); }
 
 	private:
 		// Creates a LuaTable based on a global table with thee given name
@@ -42,6 +48,9 @@ namespace LT {
 		LuaStateData* m_StateData;
 
 		friend class LuaState;
+
+		template<typename... ARGS>
+		friend void push_args(lua_State* state, ARGS... args);
 	};
 
 	template<typename K, typename V>
@@ -95,7 +104,7 @@ namespace LT {
 		{
 			if (lua_isinteger(m_State, -1))
 			{
-				value = lua_tointeger(m_State, -1);
+				value = static_cast<V>(lua_tointeger(m_State, -1));
 			}
 		}
 		else if constexpr (std::is_floating_point<V>::value)

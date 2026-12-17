@@ -9,6 +9,7 @@ extern "C" {
 #include <variant>
 #include <string>
 #include <stdexcept>
+#include <iostream>
 
 module LunarTelescope;
 

@@ -39,19 +39,21 @@ namespace LT {
 
 	LuaState::~LuaState()
 	{
-		auto* data = LuaStateData::get_state_data(m_State);
-
 		// When a ref is destroyed, the lua_State is not destroyed
 		if (m_IsRef)
 		{
-			data->DependantObjectsCount -= 1;
+			m_StateData->DependantObjectsCount -= 1;
 			return;
 		}
 
-		data->~LuaStateData();
-
-		lua_close(m_State);
-		m_State = nullptr;
+		try
+		{
+			close_state();
+		}
+		catch (std::exception e)
+		{
+			std::cerr << e.what() << std::endl;
+		}
 	}
 
 	void LuaState::load_file(const std::filesystem::path& file)
@@ -62,6 +64,33 @@ namespace LT {
 		}
 
 		luaL_dofile(m_State, file.string().c_str());
+	}
+
+	void LuaState::close_state()
+	{
+		if (m_IsRef)
+		{
+			throw std::logic_error("ref LuaState cannot close the state");
+		}
+
+		// multiple calls to close_state are valid behaviour, so account for nullptrs
+		if (m_StateData != nullptr)
+		{
+			if (m_StateData->DependantObjectsCount != 0)
+			{
+				throw std::logic_error
+				(std::format("Attempt to close LuaState with {} dependant objects alive", m_StateData->DependantObjectsCount));
+			}
+
+			m_StateData->~LuaStateData();
+			m_StateData = nullptr;
+		}
+
+		if (m_State != nullptr)
+		{
+			lua_close(m_State);
+			m_State = nullptr;
+		}
 	}
 
 	LuaState::LuaState(lua_State* lState)

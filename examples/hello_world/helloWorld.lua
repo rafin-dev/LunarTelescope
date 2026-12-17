@@ -9,7 +9,7 @@ function lua_fun(x)
 	return 100
 end
 
-function ret_table( ... )
+function ret_table()
 	local tat = {}
 	tat["test"] = "Hello, World"
 	return tat
@@ -19,3 +19,8 @@ test2()
 
 hello = {}
 hello.hi = 52
+
+function use_table(lTable)
+	--print("global: " .. gTable.hi)
+	print("local: " .. lTable.test)
+end

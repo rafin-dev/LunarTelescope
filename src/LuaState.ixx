@@ -46,6 +46,10 @@ namespace LT {
 		template<typename T>
 		void set_global_variable(const std::string& name, const T& value);
 
+		// Optional method to be called before destroying LuaState object
+		// will throw if state should not be destroyed
+		void close_state();
+
 	private:
 		LuaState(lua_State* lState);
 
@@ -122,6 +126,57 @@ namespace LT {
 		}
 	}
 
+	template<typename... ARGS>
+	void push_args(lua_State* state, ARGS... args)
+	{
+		int idx = 1;
+		([&]
+		{
+			idx += 1;
+
+			if constexpr (std::is_same<decltype(args), bool>::value)
+			{
+				lua_pushboolean(state, args);
+			}
+			else if constexpr (std::is_integral<decltype(args)>::value)
+			{
+				lua_pushinteger(state, args);
+			}
+			else if constexpr (std::is_floating_point<decltype(args)>::value)
+			{
+				lua_pushnumber(state, args);
+			}
+			else if constexpr (std::is_same<decltype(args), std::string>::value)
+			{
+				lua_pushstring(state, args.c_str());
+			}
+			else if constexpr (std::is_same<decltype(args), const char*>::value)
+			{
+				lua_pushstring(state, args);
+			}
+			else if constexpr (std::is_same<decltype(args), LuaTable>::value)
+			{
+				if (args.is_global())
+				{
+					lua_getglobal(state, args.m_Identifier->c_str());
+				}
+				else
+				{
+					auto i = args.get_stack_table_index() - idx;
+					lua_pushvalue(state, i);
+
+					bool is = lua_istable(state, -1);
+					auto a = is == true;
+				}
+			}
+			else
+			{
+				static_assert(false, "Invalid argument");
+			}
+		} (),
+		...);
+	}
+
 	template<auto func>
 	void LuaState::register_func(const std::string& name)
 	{
@@ -135,35 +190,12 @@ namespace LT {
 		static_assert(!std::is_void<R>::value, "call_func requires a return type, use call_func_no_return instead");
 
 		lua_getglobal(m_State, name.c_str());
-
-		([&]
+		if (!lua_isfunction(m_State, -1))
 		{
-				if constexpr (std::is_same<decltype(args), bool>::value)
-				{
-					lua_pushboolean(m_State, args);
-				}
-				else if constexpr (std::is_integral<decltype(args)>::value)
-				{
-					lua_pushinteger(m_State, args);
-				}
-				else if constexpr (std::is_floating_point<decltype(args)>::value)
-				{
-					lua_pushnumber(m_State, args);
-				}
-				else if constexpr (std::is_same<decltype(args), std::string>::value)
-				{
-					lua_pushstring(m_State, args.c_str());
-				}
-				else if constexpr (std::is_same<decltype(args), const char*>::value)
-				{
-					lua_pushstring(m_State, args);
-				}
-				else
-				{
-					static_assert(false, "Invalid argument");
-				}
-		} (),
-		...);
+			throw std::runtime_error(std::format("Global {} is not a function", name));
+		}
+
+		push_args(m_State, args...);
 
 		// (lua_State*, argument count, wether it has a return value, ...)
 		if (lua_pcall(m_State, sizeof...(ARGS), 1, 0) != 0)
@@ -217,37 +249,14 @@ namespace LT {
 	void LuaState::call_func_no_ret(const std::string& name, ARGS... args)
 	{
 		lua_getglobal(m_State, name.c_str());
+		if (!lua_isfunction(m_State, -1))
+		{
+			throw std::runtime_error(std::format("Global {} is not a function", name));
+		}
 
-		([&]
-			{
-				if constexpr (std::is_same<decltype(args), bool>::value)
-				{
-					lua_pushboolean(m_State, args);
-				}
-				else if constexpr (std::is_integral<decltype(args)>::value)
-				{
-					lua_pushinteger(m_State, args);
-				}
-				else if constexpr (std::is_floating_point<decltype(args)>::value)
-				{
-					lua_pushnumber(m_State, args);
-				}
-				else if constexpr (std::is_same<decltype(args), std::string>::value)
-				{
-					lua_pushstring(m_State, args.c_str());
-				}
-				else if constexpr (std::is_same<decltype(args), const char*>::value)
-				{
-					lua_pushstring(m_State, args);
-				}
-				else
-				{
-					static_assert(false, "Invalid argument");
-				}
-			} (),
-				...);
+		push_args(m_State, args...);
 
-		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != 0)
+		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != LUA_OK)
 		{
 			throw new std::runtime_error(std::format("Error at lua function {}: {}",
 				name, lua_tostring(m_State, -1)));
@@ -297,7 +306,7 @@ namespace LT {
 		{
 			if (lua_istable(m_State, -1))
 			{
-				value.emplace(LuaTable(m_State, name));
+				value = LuaTable(m_State, name);
 			}
 		}
 		else
@@ -306,7 +315,7 @@ namespace LT {
 		}
 
 		lua_pop(m_State, 1);
-		return value;
+		return std::move(value);
 	}
 
 	template<typename T>
