@@ -29,6 +29,8 @@ int main()
 
 			auto localTable = state.call_func<LT::LuaTable>("ret_table");
 			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
+			localTable->set_field<const char*, const char*>("test", "Goodbye world!");
+			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
 
 			state.call_func_no_ret("use_table", *table, *localTable);
 		}

@@ -136,4 +136,21 @@ namespace LT {
 		return std::intptr_t(this);
 	}
 
+	void LuaTable::push_to_stack()
+	{
+		if (m_Identifier.has_value())
+		{
+			lua_getglobal(m_State, m_Identifier->c_str());
+		}
+		else
+		{
+			lua_pushvalue(m_State, get_stack_table_index());
+		}
+
+		if (!lua_istable(m_State, -1))
+		{
+			throw std::runtime_error("Table is no longer table");
+		}
+	}
+
 }

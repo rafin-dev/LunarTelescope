@@ -18,8 +18,8 @@ namespace LT {
 	template<typename... ARGS>
 	void push_args(lua_State* state, ARGS... args);
 
-	// To be used when passing table as argument or value to set variable
-	export struct LUA_TABLE_ARG {};
+	template<typename K>
+	void push_key(lua_State* l, const K& key);
 
 	export class LuaTable
 	{
@@ -34,6 +34,9 @@ namespace LT {
 		template<typename K, typename V>
 		std::optional<V> get_field(const K& key);
 
+		template<typename K, typename V>
+		void set_field(const K& key, const V& value);
+
 		bool is_global() const { return m_Identifier.has_value(); }
 
 	private:
@@ -47,6 +50,9 @@ namespace LT {
 		int get_stack_table_index() const;
 		std::intptr_t get_stack_map_key() const;
 
+		// Only usable when the stack is "clean"
+		void push_to_stack();
+
 		lua_State* m_State = nullptr;
 		LuaStateData* m_StateData = nullptr;
 		std::optional<std::string> m_Identifier;
@@ -55,46 +61,63 @@ namespace LT {
 
 		template<typename... ARGS>
 		friend void push_args(lua_State* state, ARGS... args);
+		
+		template<typename K>
+		friend void push_key(lua_State* l, const K& key);
 	};
+
+	template<typename K>
+	void push_key(lua_State* l, const K& key)
+	{
+		if constexpr (std::is_same<K, std::string>::value)
+		{
+			lua_pushstring(l, key.c_str());
+		}
+		else if constexpr (std::is_same<K, const char*>::value)
+		{
+			lua_pushstring(l, key);
+		}
+		else if constexpr (std::is_integral<K>::value)
+		{
+			lua_pushinteger(l, key);
+		}
+		else if constexpr (std::is_floating_point<K>::value)
+		{
+			lua_pushnumber(l, key);
+		}
+		else if constexpr (std::is_same<K, LuaTable>::value)
+		{
+			// Cannot use "push_to_stack" since stack won't be clean when this is called
+			if (key.is_global())
+			{
+				lua_getglobal(l, key.m_Identifier->c_str());
+			}
+			else
+			{
+				// Subtract index by one the account for tha table pushed before the key
+				lua_pushvalue(l, key.get_stack_table_index() - 1);
+			}
+			if (!lua_istable(l, -1))
+			{
+				throw std::runtime_error("Table is no longer table");
+			}
+		}
+		else
+		{
+			static_assert(false, "Invalid key type");
+		}
+	}
 
 	template<typename K, typename V>
 	std::optional<V> LuaTable::get_field(const K& key)
 	{
-		int tableLocation = -1;
-		// Global table
-		if (m_Identifier.has_value())
-		{
-			// Push table on the top of the stack
-			lua_getglobal(m_State, m_Identifier->c_str());
-			// Check if table is still valid
-			if (!lua_istable(m_State, -1))
-			{
-				throw std::logic_error(std::format("Global table {} is no longer a table", *m_Identifier));
-			}
-		} // Stack based table
-		else
-		{
-			// If StackTablePositions should not be able to not have this as a valid key
-			// Unless LuaStateData has been messed with by propositaly incorret use of the library
-			tableLocation = m_StateData->StackTablePositions.at(reinterpret_cast<std::intptr_t>(this));
-		}
+		push_to_stack();
 
 		// Push key
-		if constexpr (std::is_same<K, std::string>::value)
-		{
-			lua_pushstring(m_State, key.c_str());
-		}
-		else if constexpr (std::is_same<K, const char*>::value)
-		{
-			lua_pushstring(m_State, key);
-		}
-		else if constexpr (std::is_integral<K>::value)
-		{
-			lua_pushinteger(m_State, key);
-		}
+		push_key(m_State, key);
 
 		// Pop key and push value
-		lua_gettable(m_State, tableLocation - 1);
+		lua_gettable(m_State, -2);
 
 		std::optional<V> value = std::nullopt;
 		if constexpr (std::is_same<V, bool>::value)
@@ -134,19 +157,65 @@ namespace LT {
 				
 				// Clone retrieved table ref it so its not poped at the end of this method
 				lua_pushvalue(m_State, -1);
-				// If the owner table is global, swap the copied ref and the table position
+				// Swap the copied ref and the table position
 				// So the expected values are poped, but leaves a ref to the table on top
-				if (m_Identifier.has_value())
-				{
-					lua_replace(m_State, -3);
-				}
+				lua_replace(m_State, -3);
 			}
 		}
 
-		// If it's a global table, pop the field and the table, if its a stack table, only pop the value
-		lua_pop(m_State, m_Identifier.has_value() ? 2 : 1);
+		// Pop the field and the table
+		lua_pop(m_State, 2);
 
 		return value;
+	}
+
+	template<typename K, typename V>
+	void LuaTable::set_field(const K& key, const V& value)
+	{
+		push_to_stack();
+
+		push_key(m_State, key);
+
+		if constexpr (std::is_same<V, bool>::value)
+		{
+			lua_pushboolean(m_State, value);
+		}
+		else if constexpr (std::is_integral<V>::value)
+		{
+			lua_pushinteger(m_State, value);
+		}
+		else if constexpr (std::is_floating_point<V>::value)
+		{
+			lua_pushnumber(m_State, value);
+		}
+		else if constexpr (std::is_same<V, std::string>::value)
+		{
+			lua_pushstring(m_State, value.c_str());
+		}
+		else if constexpr (std::is_same<V, const char*>::value)
+		{
+			lua_pushstring(m_State, value);
+		}
+		else if constexpr (std::is_same<V, LuaTable>::value)
+		{
+			if (value.is_global())
+			{
+				lua_getglobal(m_State, value.m_Identifier->c_str());
+			}
+			else
+			{
+				lua_pushvalue(m_State, value.get_stack_table_index() - 2);
+			}
+		}
+		else
+		{
+			static_assert(false, "Invalid field type");
+		}
+
+		lua_settable(m_State, -3);
+
+		// pop table
+		lua_pop(m_State, 1);
 	}
 
 }
