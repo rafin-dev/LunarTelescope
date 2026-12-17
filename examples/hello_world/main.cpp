@@ -12,7 +12,7 @@ std::string testing(std::string str, int a, float b)
 
 void testing2(LT::LuaState* state)
 {
-	//state->call_func_no_ret("lua_fun", 999);
+	state->call_func_no_ret("lua_fun", 999);
 }
 
 int main()

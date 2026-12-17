@@ -66,6 +66,13 @@ namespace LT {
 		luaL_dofile(m_State, file.string().c_str());
 	}
 
+	LuaTable LuaState::new_table()
+	{
+		lua_newtable(m_State);
+
+		return std::move(LuaTable(m_State));
+	}
+
 	void LuaState::close_state()
 	{
 		if (m_IsRef)

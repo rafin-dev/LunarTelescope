@@ -6,7 +6,7 @@ extern "C" {
 }
 
 #include <format>
-#include <variant>
+#include <optional>
 #include <string>
 #include <stdexcept>
 #include <iostream>
@@ -19,9 +19,11 @@ namespace LT {
 
 	LuaTable::LuaTable(const LuaTable& table)
 	{
+		std::cout << "Table copied" << std::endl;
+
 		m_State = table.m_State;
-		m_Identifier = table.m_Identifier;
 		m_StateData = table.m_StateData;
+		m_Identifier = table.m_Identifier;
 
 		m_StateData->DependantObjectsCount += 1;
 
@@ -39,6 +41,11 @@ namespace LT {
 
 	LuaTable::~LuaTable()
 	{
+		if (m_State == nullptr)
+		{
+			return;
+		}
+
 		m_StateData->DependantObjectsCount -= 1;
 
 		if (false)
@@ -58,6 +65,30 @@ namespace LT {
 				}
 			}
 		}
+	}
+
+	LuaTable::LuaTable(LuaTable&& table)
+	{
+		m_State = table.m_State;
+		m_StateData = table.m_StateData;
+		m_Identifier = std::move(table.m_Identifier);
+
+		if (!table.is_global())
+		{
+			auto ext = m_StateData->StackTablePositions.extract(table.get_stack_map_key());
+			ext.key() = get_stack_map_key();
+			m_StateData->StackTablePositions.insert(std::move(ext));
+		}
+
+		table.m_State = nullptr;
+		table.m_StateData = nullptr;
+		table.m_Identifier.reset();
+	}
+
+	LuaTable& LuaTable::operator=(LuaTable&& table)
+	{
+		*this = std::move(table);
+		return *this;
 	}
 
 	LuaTable::LuaTable(lua_State* state, const std::string& name)
@@ -94,12 +125,17 @@ namespace LT {
 		{
 			ite.second -= 1;
 		}
-		m_StateData->StackTablePositions.insert(std::pair(reinterpret_cast<std::intptr_t>(this), -1));
+		m_StateData->StackTablePositions.insert(std::pair(get_stack_map_key(), -1));
 	}
 
 	int LuaTable::get_stack_table_index() const
 	{
-		return m_StateData->StackTablePositions.at(reinterpret_cast<std::intptr_t>(this));
+		return m_StateData->StackTablePositions.at(get_stack_map_key());
+	}
+
+	std::intptr_t LuaTable::get_stack_map_key() const
+	{
+		return std::intptr_t(this);
 	}
 
 }

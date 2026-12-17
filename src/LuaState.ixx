@@ -45,6 +45,10 @@ namespace LT {
 
 		template<typename T>
 		void set_global_variable(const std::string& name, const T& value);
+		template<typename T>
+		void set_global_variable(const std::string& name, const LuaTable& table);
+
+		LuaTable new_table();
 
 		// Optional method to be called before destroying LuaState object
 		// will throw if state should not be destroyed
@@ -339,11 +343,32 @@ namespace LT {
 		}
 		else if constexpr (std::is_pointer<T>::value)
 		{
-			static_assert(false, "UserData is not manipulated via set_global_vartiable");
+			static_assert(false, "UserData is not manipulated via set_global_variable");
 		}
 		else
 		{
 			static_assert(false, "Invalid global variable type");
+		}
+
+		lua_setglobal(m_State, name.c_str());
+	}
+
+	template<typename T>
+	void LuaState::set_global_variable(const std::string& name, const LuaTable& table)
+	{
+		// Make table top of stack
+		if (table.is_global())
+		{
+			lua_getglobal(m_State, table.m_Identifier->c_str());
+		}
+		else
+		{
+			lua_pushvalue(m_State, table.get_stack_table_index());
+		}
+
+		if (!lua_istable(m_State, -1))
+		{
+			throw std::runtime_error("Table is no longer table");
 		}
 
 		lua_setglobal(m_State, name.c_str());

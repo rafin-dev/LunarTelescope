@@ -24,9 +24,12 @@ namespace LT {
 	export class LuaTable
 	{
 	public:
-		// TODO: move operator and constructor
 		LuaTable(const LuaTable& table);
 		~LuaTable();
+
+		LuaTable(LuaTable&& table);
+
+		LuaTable& operator=(LuaTable&& table);
 
 		template<typename K, typename V>
 		std::optional<V> get_field(const K& key);
@@ -42,10 +45,11 @@ namespace LT {
 		LuaTable(lua_State* state);
 
 		int get_stack_table_index() const;
+		std::intptr_t get_stack_map_key() const;
 
 		lua_State* m_State = nullptr;
+		LuaStateData* m_StateData = nullptr;
 		std::optional<std::string> m_Identifier;
-		LuaStateData* m_StateData;
 
 		friend class LuaState;
 
