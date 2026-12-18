@@ -46,13 +46,13 @@ namespace LT {
 
 		m_StateData->DependantObjectsCount -= 1;
 
-		if (false)
+		if (!is_global())
 		{
-			auto currentIte = m_StateData->StackTablePositions.find(reinterpret_cast<std::intptr_t>(this));
+			auto currentIte = m_StateData->StackTablePositions.find(get_stack_map_key());
 			auto idx = currentIte->second;
 			m_StateData->StackTablePositions.erase(currentIte);
 
-			lua_remove(m_State, idx);
+			lua_remove(m_State, idx - (m_StateData->StackTablePositions.size() - lua_gettop(m_State)));
 
 			// Adjust remaining indexes due to removal
 			for (auto& ite : m_StateData->StackTablePositions)

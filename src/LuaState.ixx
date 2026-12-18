@@ -163,15 +163,14 @@ namespace LT {
 			{
 				if (args.is_global())
 				{
+					std::cout << "Passing global" << std::endl;
 					lua_getglobal(state, args.m_Identifier->c_str());
 				}
 				else
 				{
+					std::cout << "Passing local" << std::endl;
 					auto i = args.get_stack_table_index() - idx;
 					lua_pushvalue(state, i);
-
-					bool is = lua_istable(state, -1);
-					auto a = is == true;
 				}
 			}
 			else
