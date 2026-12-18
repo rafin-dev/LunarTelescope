@@ -35,7 +35,7 @@ namespace LT {
 		void register_func(const std::string& name);
 
 		template<typename R, typename... ARGS>
-		std::optional<R> call_func(const std::string& name, ARGS... args);
+		std::optional<R> call_func(const std::string& name, const ARGS&... args);
 
 		template<typename R = void, typename... ARGS>
 		void call_func_no_ret(const std::string& name, const ARGS&... args);
@@ -71,7 +71,7 @@ namespace LT {
 
 	// Used for retrieving parameters passed from lua code to a C/C++ function
 	template<int count, typename T>
-	void set_arg(lua_State* l, LuaState* lunarState, T& t, int index)
+	static void set_arg(lua_State* l, LuaState* lunarState, T& t, int index)
 	{
 		if constexpr (std::is_same<T, LuaState*>::value)
 		{
@@ -163,12 +163,10 @@ namespace LT {
 			{
 				if (args.is_global())
 				{
-					std::cout << "Passing global" << std::endl;
 					lua_getglobal(state, args.m_Identifier->c_str());
 				}
 				else
 				{
-					std::cout << "Passing local" << std::endl;
 					auto i = args.get_stack_table_index() - idx;
 					lua_pushvalue(state, i);
 				}
@@ -189,7 +187,7 @@ namespace LT {
 	}
 
 	template<typename R, typename ...ARGS>
-	std::optional<R> LuaState::call_func(const std::string& name, ARGS... args)
+	std::optional<R> LuaState::call_func(const std::string& name, const ARGS&... args)
 	{
 		static_assert(!std::is_void<R>::value, "call_func requires a return type, use call_func_no_return instead");
 
@@ -253,6 +251,7 @@ namespace LT {
 	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args)
 	{
 		lua_getglobal(m_State, name.c_str());
+
 		if (!lua_isfunction(m_State, -1))
 		{
 			throw std::runtime_error(std::format("Global {} is not a function", name));

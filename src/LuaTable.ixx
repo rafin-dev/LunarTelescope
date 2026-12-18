@@ -39,6 +39,8 @@ namespace LT {
 
 		bool is_global() const { return m_Identifier.has_value(); }
 
+		std::intptr_t get_id() const { return std::intptr_t(this); }
+
 	private:
 		// Creates a LuaTable based on a global table with thee given name
 		// Throws if name is not a global table
@@ -58,6 +60,7 @@ namespace LT {
 		std::optional<std::string> m_Identifier;
 
 		friend class LuaState;
+		friend class LuaStack;
 
 		template<typename... ARGS>
 		friend void push_args(lua_State* state, ARGS... args);
