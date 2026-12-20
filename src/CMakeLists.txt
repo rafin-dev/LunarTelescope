@@ -12,7 +12,6 @@ target_sources(LunarTelescope
 		"LunarTelescope.ixx"
 		"LuaState.ixx"
 		"LuaTable.ixx"
-		"LuaStateData.ixx"
 		"LuaStack.ixx"
 	PRIVATE
 		"LuaState.cpp"

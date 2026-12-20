@@ -13,7 +13,8 @@ extern "C" {
 
 module LunarTelescope;
 
-import :LuaStateData;
+import :LuaTable;
+import :LuaStack;
 
 namespace LT {
 
@@ -28,13 +29,7 @@ namespace LT {
 		// TODO: ability to not open desired libraries for sandboxing
 		luaL_openlibs(m_State);
 
-		lua_pushstring(m_State, LuaStateData::DataKey);
-		auto* data = lua_newuserdata(m_State, sizeof(LuaStateData));
-		lua_settable(m_State, LUA_REGISTRYINDEX);
-		// in-place constructor call
-		new (data) LuaStateData();
-
-		m_StateData = reinterpret_cast<LuaStateData*>(data);
+		m_Stack = LuaStack::create_stack_manager_for_state(m_State);
 	}
 
 	LuaState::~LuaState()
@@ -42,18 +37,11 @@ namespace LT {
 		// When a ref is destroyed, the lua_State is not destroyed
 		if (m_IsRef)
 		{
-			m_StateData->DependantObjectsCount -= 1;
+			m_Stack->delete_state_ref();
 			return;
 		}
 
-		try
-		{
-			close_state();
-		}
-		catch (std::exception e)
-		{
-			std::cerr << e.what() << std::endl;
-		}
+		close_state();
 	}
 
 	void LuaState::load_file(const std::filesystem::path& file)
@@ -63,14 +51,14 @@ namespace LT {
 			throw std::invalid_argument(std::format("File {} does not exist!", file.string()));
 		}
 
-		luaL_dofile(m_State, file.string().c_str());
+		m_Stack->load_file(file);
 	}
 
 	LuaTable LuaState::new_table()
 	{
-		lua_newtable(m_State);
+		m_Stack->push_new_table();
 
-		return std::move(LuaTable(m_State));
+		return std::move(LuaTable(m_Stack));
 	}
 
 	void LuaState::close_state()
@@ -81,16 +69,17 @@ namespace LT {
 		}
 
 		// multiple calls to close_state are valid behaviour, so account for nullptrs
-		if (m_StateData != nullptr)
+		if (m_Stack != nullptr)
 		{
-			if (m_StateData->DependantObjectsCount != 0)
+			if (!m_Stack->can_safely_close())
 			{
-				throw std::logic_error
-				(std::format("Attempt to close LuaState with {} dependant objects alive", m_StateData->DependantObjectsCount));
+				std::cerr << std::format("Closing with {} objects alive and {} leak(s) in lua stack",
+					m_Stack->get_dependant_count(),
+					m_Stack->get_count_over_clean()) << std::endl;
 			}
 
-			m_StateData->~LuaStateData();
-			m_StateData = nullptr;
+			m_Stack->~LuaStack();
+			m_Stack = nullptr;
 		}
 
 		if (m_State != nullptr)
@@ -103,20 +92,9 @@ namespace LT {
 	LuaState::LuaState(lua_State* lState)
 	{
 		m_State = lState;
+		m_Stack = LuaStack::get_stack(m_State);
+		m_Stack->new_state_ref();
 		m_IsRef = true;
-
-		m_StateData = LuaStateData::get_state_data(m_State);
-		m_StateData->DependantObjectsCount += 1;
-	}
-
-	LuaStateData* LuaStateData::get_state_data(lua_State* state)
-	{
-		lua_pushstring(state, LuaStateData::DataKey);
-		lua_gettable(state, LUA_REGISTRYINDEX);
-		auto data = reinterpret_cast<LuaStateData*>(lua_touserdata(state, -1));
-		// Return stack to its previous state
-		lua_pop(state, 1);
-		return data;
 	}
 
 }

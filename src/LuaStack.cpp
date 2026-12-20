@@ -82,11 +82,9 @@ namespace LT {
 		lua_getglobal(m_State, name.c_str());
 	}
 
-	LuaTable LuaStack::new_table()
+	void LuaStack::push_new_table()
 	{
 		lua_newtable(m_State);
-
-		return LuaTable(m_State);
 	}
 
 	void LuaStack::insert_stack_object(std::intptr_t key)
@@ -96,14 +94,8 @@ namespace LT {
 			throw std::logic_error("Stack object has alredy been registered");
 		}
 
-		// If stack is unclean, copy top of the stack into top of stack objects
-		if (lua_gettop(m_State) != m_DependObjStackPos.size())
-		{
-			lua_copy(m_State, -1, -1 - get_count_over_clean());
-
-			// Cleans original from stack
-			pop_from_stack(1);
-		}
+		// Put copy of top object into place
+		lua_copy(m_State, -1, -get_count_over_clean());
 
 		for (auto& ite : m_DependObjStackPos)
 		{
@@ -123,7 +115,7 @@ namespace LT {
 		}
 
 		int idx = ite->second;
-		m_DependObjStackPos.erase(idx);
+		m_DependObjStackPos.erase(key);
 
 		for (auto& rest : m_DependObjStackPos)
 		{
@@ -168,6 +160,12 @@ namespace LT {
 	void LuaStack::clean_stack()
 	{
 		lua_pop(m_State, get_count_over_clean());
+	}
+
+	void LuaStack::register_func(const std::string& name, lua_CFunction func)
+	{
+		lua_pushcfunction(m_State, func);
+		lua_setglobal(m_State, name.c_str());
 	}
 
 	LuaStack::LuaStack(lua_State* state)

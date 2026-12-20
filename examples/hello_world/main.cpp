@@ -25,17 +25,16 @@ int main()
 		state.load_file("helloWorld.lua");
 		{
 			auto table = state.get_global_variable<LT::LuaTable>("hello");
-			std::cout << *table->get_field<const char*, int>("hi") << std::endl;
+			std::cout << "G: " << *table->get_field<const char*, int>("hi") << std::endl;
 
 			auto localTable = state.call_func<LT::LuaTable>("ret_table");
 			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
 			localTable->set_field<const char*, const char*>("test", "Goodbye world!");
-			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
+			std::cout << "L: " << *localTable->get_field<const char*, std::string>("test") << std::endl;
 
 			state.call_func_no_ret("use_table", *table, *localTable);
 		}
 		std::cout << *state.call_func<int>("lua_fun", 10) << std::endl;
-		state.close_state();
 	}
 	catch (std::exception& e)
 	{
