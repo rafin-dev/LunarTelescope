@@ -1,4 +1,4 @@
-module;
+#pragma once
 
 extern "C" {
 #include <lua.h>
@@ -8,17 +8,14 @@ extern "C" {
 #include <unordered_map>
 #include <cstdint>
 #include <string>
-#include <tuple>
 #include <format>
 #include <filesystem>
 #include <stdexcept>
 #include <optional>
 
-export module LunarTelescope:LuaStack;
-
 namespace LT {
 
-	export enum LuaType
+	enum LuaType
 	{
 		LuaTypeNil = 0,
 		LuaTypeBoolean,
@@ -30,7 +27,8 @@ namespace LT {
 		LuaTypeFunction
 	};
 
-	export class LuaStack
+	class LuaTable;
+	class LuaStack
 	{
 	public:
 		~LuaStack() = default;
@@ -65,7 +63,7 @@ namespace LT {
 		// Removes given key and adjust necessary indexes
 		void remove_stack_object(std::intptr_t key);
 		// Changes ownership of stack index
-		void move_stack_object(std::intptr_t oldKey, std::intptr_t newKey);
+		void move_stack_object(std::intptr_t oldKey, std::intptr_t newKey) noexcept;
 
 		void push_stack_obj(std::intptr_t obj);
 
@@ -84,28 +82,12 @@ namespace LT {
 		std::optional<V> get_table_field(const K& key);
 
 		template<typename K, typename V>
-		std::optional<V> set_table_field(const K& key, const V& value);
+		void set_table_field(const K& key, const V& value);
 
 		void register_func(const std::string& name, lua_CFunction func);
 
 		template<LuaType type>
-		bool check_type(int32_t idx) const { static_assert(false, "Invalid LuaType"); }
-		template<>
-		bool check_type<LuaTypeNil>(int32_t idx) const { check_idx(idx); return lua_isnil(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeBoolean>(int32_t idx) const { check_idx(idx); return lua_isboolean(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeInteger>(int32_t idx) const { check_idx(idx); return lua_isinteger(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeNumber>(int32_t idx) const { check_idx(idx); return lua_isnumber(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeString>(int32_t idx) const { check_idx(idx); return lua_isstring(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeTable>(int32_t idx) const { check_idx(idx); return lua_istable(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeUserData>(int32_t idx) const { check_idx(idx); return lua_isuserdata(m_State, idx); }
-		template<>
-		bool check_type<LuaTypeFunction>(int32_t idx) const { check_idx(idx); return lua_isfunction(m_State, idx); }
+		bool check_type(int32_t idx) const;
 
 	private:
 		static constexpr const char* STACK_REGISTRY_KEY = "LUA_STACK_REGISTRY_ENTRY";
@@ -132,7 +114,7 @@ namespace LT {
 	};
 
 	template<typename... ARGS>
-	inline static void set_up_func_call(const std::string& name, LuaStack* stack, const ARGS&... args)
+	void set_up_func_call(const std::string& name, LuaStack* stack, const ARGS&... args)
 	{
 		stack->push_from_global(name);
 		if (!stack->check_type<LuaTypeFunction>(-1))
@@ -205,6 +187,10 @@ namespace LT {
 		{
 			lua_pushstring(m_State, value);
 		}
+		else if constexpr (std::is_same<T, LuaTable>::value)
+		{
+			push_stack_obj(value.get_id());
+		}
 		else
 		{
 			static_assert(false, "Invalid type to push_to_stack");
@@ -225,14 +211,14 @@ namespace LT {
 		{
 			if (lua_isinteger(m_State, idx))
 			{
-				result = lua_tointeger(m_State, idx);
+				result = static_cast<T>(lua_tointeger(m_State, idx));
 			}
 		}
 		else if constexpr (std::is_floating_point<T>::value)
 		{
 			if (lua_isnumber(m_State, idx))
 			{
-				result = lua_tonumber(m_State, idx);
+				result = static_cast<T>(lua_tonumber(m_State, idx));
 			}
 		}
 		else if constexpr (std::is_same<T, std::string>::value)
@@ -240,6 +226,15 @@ namespace LT {
 			if (lua_isstring(m_State, idx))
 			{
 				result = std::string(lua_tostring(m_State, idx));
+			}
+		}
+		else if constexpr (std::is_same<T, LuaTable>::value)
+		{
+			if (lua_istable(m_State, idx))
+			{
+				lua_pushvalue(m_State, idx);
+				result.emplace(LuaTable(this));
+				pop_from_stack(1);
 			}
 		}
 		else
@@ -268,7 +263,7 @@ namespace LT {
 	}
 
 	template<typename K, typename V>
-	std::optional<V> LuaStack::set_table_field(const K& key, const V& value)
+	void LuaStack::set_table_field(const K& key, const V& value)
 	{
 		if (!lua_istable(m_State, -1))
 		{
@@ -280,4 +275,41 @@ namespace LT {
 		lua_settable(m_State, -3);
 	}
 
+	template<LuaType type>
+	bool LuaStack::check_type(int32_t idx) const {
+		check_idx(idx);
+
+		if constexpr (type == LuaTypeNil)
+		{
+			return lua_isnil(m_State, idx);
+		}
+		if constexpr (type == LuaTypeBoolean)
+		{
+			return lua_isboolean(m_State, idx);
+		}
+		else if constexpr (type == LuaTypeInteger)
+		{
+			return lua_isinteger(m_State, idx);
+		}
+		else if constexpr (type == LuaTypeNumber)
+		{
+			return lua_isnumber(m_State, idx);
+		}
+		else if constexpr (type == LuaTypeString)
+		{
+			return lua_isstring(m_State, idx);
+		}
+		else if constexpr (type == LuaTypeTable)
+		{
+			return lua_istable(m_State, idx);
+		}
+		else if constexpr (type == LuaTypeFunction)
+		{
+			return lua_isfunction(m_State, idx);
+		}
+		else
+		{
+			static_assert(false, "Invalid LuaType value");
+		}
+	}
 }

@@ -1,20 +1,15 @@
-module;
+#include "LuaState.h"
+#include "LuaTable.h"
 
 extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
-#include <lualib.h> 
+#include <lualib.h>
 }
 
 #include <iostream>
-#include <atomic>
 #include <filesystem>
 #include <memory>
-
-module LunarTelescope;
-
-import :LuaTable;
-import :LuaStack;
 
 namespace LT {
 

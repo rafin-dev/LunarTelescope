@@ -1,19 +1,7 @@
-module;
-
-extern "C" {
-#include <lua.h>
-#include <lauxlib.h>
-}
+#include "LuaTable.h"
 
 #include <format>
-#include <optional>
-#include <string>
 #include <stdexcept>
-#include <iostream>
-
-module LunarTelescope;
-
-import :LuaTable;
 
 namespace LT {
 	
@@ -23,6 +11,7 @@ namespace LT {
 		table.push_to_stack();
 
 		m_Stack->insert_stack_object(get_id());
+		m_Stack->pop_from_stack(1);
 	}
 
 	LuaTable::~LuaTable()
@@ -38,7 +27,7 @@ namespace LT {
 		m_Stack = nullptr;
 	}
 	
-	LuaTable::LuaTable(LuaTable&& table)
+	LuaTable::LuaTable(LuaTable&& table) noexcept
 	{
 		m_Stack = table.m_Stack;
 		m_Stack->move_stack_object(table.get_id(), get_id());
@@ -48,7 +37,10 @@ namespace LT {
 	
 	LuaTable& LuaTable::operator=(LuaTable&& table)
 	{
-		*this = std::move(table);
+		if (&table != this)
+		{
+			*this = std::move(table);
+		}
 		return *this;
 	}
 	

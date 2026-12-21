@@ -1,4 +1,4 @@
-module;
+#include "LuaStack.h"
 
 extern "C" {
 #include <lua.h>
@@ -6,18 +6,15 @@ extern "C" {
 }
 
 #include <format>
+#include <filesystem>
 #include <unordered_map>
 #include <stdexcept>
-
-module LunarTelescope;
-
-import :LuaTable;
 
 namespace LT {
 
 	LuaStack* LuaStack::create_stack_manager_for_state(lua_State* state)
 	{
-		// Make sure state doesn't alredy have a stack manager 
+		// Make sure state doesn't already have a stack manager
 		lua_pushstring(state, STACK_REGISTRY_KEY);
 		lua_gettable(state, LUA_REGISTRYINDEX);
 		
@@ -95,7 +92,8 @@ namespace LT {
 		}
 
 		// Put copy of top object into place
-		lua_copy(m_State, -1, -get_count_over_clean());
+		lua_pushvalue(m_State, -1);
+		lua_insert(m_State, -get_count_over_clean());
 
 		for (auto& ite : m_DependObjStackPos)
 		{
@@ -129,7 +127,7 @@ namespace LT {
 		m_DependantObjectsCount -= 1;
 	}
 
-	void LuaStack::move_stack_object(std::intptr_t oldKey, std::intptr_t newKey)
+	void LuaStack::move_stack_object(std::intptr_t oldKey, std::intptr_t newKey) noexcept
 	{
 		auto ext = m_DependObjStackPos.extract(oldKey);
 		ext.key() = newKey;

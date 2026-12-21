@@ -1,22 +1,17 @@
 cmake_minimum_required(VERSION 4.0)
 
-include_directories(LunarTelescope ./ ../${LT_LUA_DIR})
-
-add_library(LunarTelescope OBJECT)
+add_library(LunarTelescope STATIC)
+target_include_directories(LunarTelescope PUBLIC ./ ../${LT_LUA_DIR} ../../${LT_LUA_DIR})
 
 target_sources(LunarTelescope
-	PUBLIC
-	FILE_SET modules
-	TYPE CXX_MODULES
-	FILES
-		"LunarTelescope.ixx"
-		"LuaState.ixx"
-		"LuaTable.ixx"
-		"LuaStack.ixx"
 	PRIVATE
 		"LuaState.cpp"
 		"LuaTable.cpp"
 		"LuaStack.cpp"
+		"LunarTelescope.h"
+		"LuaState.h"
+		"LuaTable.h"
+		"LuaStack.h"
 )
 
 target_link_libraries(LunarTelescope PRIVATE Lua)

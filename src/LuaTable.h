@@ -1,27 +1,24 @@
-module;
+#pragma once
+
+#include "LuaStack.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <string>
+
 #include <optional>
 #include <variant>
-#include <stdexcept>
 #include <format>
-
-export module LunarTelescope:LuaTable;
-
-import :LuaStack;
 
 namespace LT {
 
-	export class LuaTable
+	class LuaTable
 	{
 	public:
 		LuaTable(const LuaTable& table);
 		~LuaTable();
 
-		LuaTable(LuaTable&& table);
+		LuaTable(LuaTable&& table) noexcept;
 
 		LuaTable& operator=(LuaTable&& table);
 
@@ -43,23 +40,6 @@ namespace LT {
 		friend class LuaState;
 		friend class LuaStack;
 	};
-
-	template<>
-	void LuaStack::push_to_stack(const LuaTable& value)
-	{
-		push_stack_obj(value.get_id());
-	}
-
-	template<>
-	std::optional<LuaTable> LuaStack::get_from_stack(int idx)
-	{
-		if (check_type<LuaTypeTable>(idx))
-		{
-			lua_pushvalue(m_State, idx);
-			return std::move(LuaTable(this));
-		}
-		return std::nullopt;
-	}
 
 	template<typename K, typename V>
 	std::optional<V> LuaTable::get_field(const K& key)
