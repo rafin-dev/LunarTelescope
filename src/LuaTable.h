@@ -15,20 +15,21 @@ namespace LT {
 	class LuaTable
 	{
 	public:
+		LuaTable() = default;
 		LuaTable(const LuaTable& table);
-		~LuaTable();
+		~LuaTable() noexcept;
 
 		LuaTable(LuaTable&& table) noexcept;
 
-		LuaTable& operator=(LuaTable&& table);
+		LuaTable& operator=(LuaTable&& table) noexcept;
 
 		template<typename K, typename V>
-		std::optional<V> get_field(const K& key);
+		[[nodiscard]] std::optional<V> get_field(const K& key);
 
 		template<typename K, typename V>
 		void set_field(const K& key, const V& value);
 
-		std::intptr_t get_id() const { return std::intptr_t(this); }
+		[[nodiscard]] std::intptr_t get_id() const { return std::intptr_t(this); }
 
 	private:
 		LuaTable(LuaStack* stack);
@@ -53,7 +54,9 @@ namespace LT {
 	template<typename K, typename V>
 	void LuaTable::set_field(const K& key, const V& value)
 	{
+		push_to_stack();
 		m_Stack->set_table_field(key, value);
+		m_Stack->pop_from_stack(1);
 	}
 
 }

@@ -27,7 +27,7 @@ namespace LT {
 		m_Stack = LuaStack::create_stack_manager_for_state(m_State);
 	}
 
-	LuaState::~LuaState()
+	LuaState::~LuaState() noexcept
 	{
 		// When a ref is destroyed, the lua_State is not destroyed
 		if (m_IsRef)
@@ -36,7 +36,14 @@ namespace LT {
 			return;
 		}
 
-		close_state();
+		try
+		{
+			close_state();
+		}
+		catch (std::exception e)
+		{
+			std::cerr << e.what() << std::endl;
+		}
 	}
 
 	void LuaState::load_file(const std::filesystem::path& file)
@@ -63,16 +70,18 @@ namespace LT {
 			throw std::logic_error("ref LuaState cannot close the state");
 		}
 
+		std::optional<std::logic_error> error = std::nullopt;
+
 		// multiple calls to close_state are valid behaviour, so account for nullptrs
 		if (m_Stack != nullptr)
 		{
 			if (!m_Stack->can_safely_close())
 			{
-				std::cerr << std::format("Closing with {} objects alive and {} leak(s) in lua stack",
+				error = std::logic_error(std::format("Closing with {} objects alive and {} leak(s) in lua stack",
 					m_Stack->get_dependant_count(),
-					m_Stack->get_count_over_clean()) << std::endl;
+					m_Stack->get_count_over_clean()));
 			}
-
+			
 			m_Stack->~LuaStack();
 			m_Stack = nullptr;
 		}
@@ -81,6 +90,13 @@ namespace LT {
 		{
 			lua_close(m_State);
 			m_State = nullptr;
+		}
+
+		// Since the method is called by the noexcept destructor, which will absord and ignore the exception
+		// The state must be closed before it can be thrown
+		if (error.has_value())
+		{
+			throw error.value();
 		}
 	}
 

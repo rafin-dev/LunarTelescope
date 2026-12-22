@@ -1,6 +1,7 @@
 #include "LuaTable.h"
 
 #include <format>
+#include <iostream>
 #include <stdexcept>
 
 namespace LT {
@@ -14,7 +15,7 @@ namespace LT {
 		m_Stack->pop_from_stack(1);
 	}
 
-	LuaTable::~LuaTable()
+	LuaTable::~LuaTable() noexcept
 	{
 		// if table has been moved
 		if (m_Stack == nullptr)
@@ -22,20 +23,35 @@ namespace LT {
 			return;
 		}
 
-		m_Stack->remove_stack_object(get_id());
-
+		try
+		{
+			m_Stack->remove_stack_object(get_id());
+		}
+		catch (std::exception e)
+		{
+			std::cerr << e.what() << std::endl;
+		}
 		m_Stack = nullptr;
 	}
 	
 	LuaTable::LuaTable(LuaTable&& table) noexcept
 	{
 		m_Stack = table.m_Stack;
-		m_Stack->move_stack_object(table.get_id(), get_id());
+		try
+		{
+			m_Stack->move_stack_object(table.get_id(), get_id());
+		}
+		catch (std::exception e)
+		{
+			std::cerr << e.what() << std::endl;
+			// Invalidate table for safety
+			m_Stack = nullptr;
+		}
 
 		table.m_Stack = nullptr;
 	}
 	
-	LuaTable& LuaTable::operator=(LuaTable&& table)
+	LuaTable& LuaTable::operator=(LuaTable&& table) noexcept
 	{
 		if (&table != this)
 		{
@@ -47,7 +63,7 @@ namespace LT {
 	LuaTable::LuaTable(LuaStack* stack)
 	{
 		m_Stack = stack;
-		if (!m_Stack->check_type<LuaTypeTable>(-1))
+		if (!m_Stack->check_type<LuaTable>(-1))
 		{
 			throw std::logic_error("Top of stack is not a Table");
 		}

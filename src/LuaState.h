@@ -20,7 +20,7 @@ namespace LT {
 	{
 	public:
 		LuaState();
-		~LuaState();
+		~LuaState() noexcept;
 
 		LuaState(const LuaState& state) = delete;
 		LuaState& operator=(const LuaState& state) = delete;
@@ -28,23 +28,21 @@ namespace LT {
 		void load_file(const std::filesystem::path& file);
 
 		template<auto func>
-		void register_func(std::string name);
+		void register_func(const std::string& name);
 
 		template<typename R, typename... ARGS>
-		std::optional<R> call_func(const std::string& name, const ARGS&... args);
+		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
 		template<typename... ARGS>
 		void call_func_no_ret(const std::string& name, const ARGS&... args);
 
 		template<typename T>
-		std::optional<T> get_global_variable(const std::string& name);
+		[[nodiscard]] std::optional<T> get_global_variable(const std::string& name);
 
 		template<typename T>
 		void set_global_variable(const std::string& name, const T& value);
 
-		LuaTable new_table();
+		[[nodiscard]] LuaTable new_table();
 
-		// Optional method to be called before destroying LuaState object
-		// will throw if state should not be destroyed
 		void close_state();
 
 	private:
@@ -76,15 +74,9 @@ namespace LT {
 		}
 		else
 		{
-			bool correctType = false;
-			if constexpr (std::is_same<T, bool>::value)
+			if (!stack->check_type<T>(idx))
 			{
-				correctType = stack->check_type<LuaTypeBoolean>(idx);
-			}
-
-			if (!correctType)
-			{
-				//throw std::runtime_error("Unexpected parameter type");
+				throw std::runtime_error("Unexpected parameter type");
 			}
 
 			t = *stack->get_from_stack<T>(idx);
@@ -120,7 +112,7 @@ namespace LT {
 	}
 
 	template<auto func>
-	void LuaState::register_func(std::string name)
+	void LuaState::register_func(const std::string& name)
 	{
 		m_Stack->register_func(name, get_caller<func>(func));
 	}

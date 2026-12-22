@@ -1,2 +1,2 @@
 # LunarTelescope
-C++ module library for embedding lua
+C++ library for embedding lua

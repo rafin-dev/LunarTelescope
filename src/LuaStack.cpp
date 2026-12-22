@@ -127,7 +127,7 @@ namespace LT {
 		m_DependantObjectsCount -= 1;
 	}
 
-	void LuaStack::move_stack_object(std::intptr_t oldKey, std::intptr_t newKey) noexcept
+	void LuaStack::move_stack_object(std::intptr_t oldKey, std::intptr_t newKey)
 	{
 		auto ext = m_DependObjStackPos.extract(oldKey);
 		ext.key() = newKey;

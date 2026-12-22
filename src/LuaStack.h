@@ -15,39 +15,40 @@ extern "C" {
 
 namespace LT {
 
-	enum LuaType
-	{
-		LuaTypeNil = 0,
-		LuaTypeBoolean,
-		LuaTypeInteger,
-		LuaTypeNumber,
-		LuaTypeString,
-		LuaTypeTable,
-		LuaTypeUserData,
-		LuaTypeFunction
-	};
-
+	struct LuaNil {};
+	struct LuaFunction {};
 	class LuaTable;
+
+	template<typename T>
+	concept LuaType =
+		std::is_same<T, LuaNil>::value ||
+		std::is_same<T, bool>::value ||
+		std::is_integral<T>::value ||
+		std::is_floating_point<T>::value ||
+		std::is_same<T, std::string>::value ||
+		std::is_same<T, LuaTable>::value ||
+		std::is_same<T, LuaFunction>::value;
+
 	class LuaStack
 	{
 	public:
 		~LuaStack() = default;
 
-		static LuaStack* create_stack_manager_for_state(lua_State* state);
-		static LuaStack* get_stack(lua_State* state);
+		[[nodiscard]] static LuaStack* create_stack_manager_for_state(lua_State* state);
+		[[nodiscard]] static LuaStack* get_stack(lua_State* state);
 
-		bool can_safely_close() const { return m_DependantObjectsCount == 0 && get_count_over_clean() == 0; }
-		int32_t get_dependant_count() const { return m_DependantObjectsCount; }
-		inline int get_count_over_clean() const { return lua_gettop(m_State) - m_DependObjStackPos.size(); }
+		[[nodiscard]] bool can_safely_close() const noexcept { return m_DependantObjectsCount == 0 && get_count_over_clean() == 0; }
+		[[nodiscard]] int32_t get_dependant_count() const noexcept { return m_DependantObjectsCount; }
+		[[nodiscard]] inline int get_count_over_clean() const noexcept { return lua_gettop(m_State) - m_DependObjStackPos.size(); }
 
-		void new_state_ref() { m_DependantObjectsCount += 1; }
-		void delete_state_ref() { m_DependantObjectsCount -= 1; }
+		void new_state_ref() noexcept { m_DependantObjectsCount += 1; }
+		void delete_state_ref() noexcept { m_DependantObjectsCount -= 1; }
 
 		void load_file(const std::filesystem::path& file);
 		void do_string(const std::string& code);
 
 		template<typename R, typename... ARGS>
-		std::optional<R> call_func(const std::string& name, const ARGS&... args);
+		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
 		template<typename... ARGS>
 		void call_func_no_ret(const std::string& name, const ARGS&... args);
 
@@ -63,7 +64,7 @@ namespace LT {
 		// Removes given key and adjust necessary indexes
 		void remove_stack_object(std::intptr_t key);
 		// Changes ownership of stack index
-		void move_stack_object(std::intptr_t oldKey, std::intptr_t newKey) noexcept;
+		void move_stack_object(std::intptr_t oldKey, std::intptr_t newKey);
 
 		void push_stack_obj(std::intptr_t obj);
 
@@ -76,10 +77,10 @@ namespace LT {
 		void clean_stack();
 
 		template<typename T>
-		std::optional<T> get_from_stack(int32_t idx);
+		[[nodiscard]] std::optional<T> get_from_stack(int32_t idx);
 
 		template<typename K, typename V>
-		std::optional<V> get_table_field(const K& key);
+		[[nodiscard]] std::optional<V> get_table_field(const K& key);
 
 		template<typename K, typename V>
 		void set_table_field(const K& key, const V& value);
@@ -87,10 +88,10 @@ namespace LT {
 		void register_func(const std::string& name, lua_CFunction func);
 
 		template<LuaType type>
-		bool check_type(int32_t idx) const;
+		[[nodiscard]] bool check_type(int32_t idx) const noexcept;
 
 	private:
-		static constexpr const char* STACK_REGISTRY_KEY = "LUA_STACK_REGISTRY_ENTRY";
+		static constexpr const char* STACK_REGISTRY_KEY   = "LUA_STACK_REGISTRY_ENTRY";
 		static constexpr const char* STACK_METATABLE_NAME = "LUA_STACK_METATABLE";
 
 		LuaStack(lua_State* state);
@@ -117,7 +118,7 @@ namespace LT {
 	void set_up_func_call(const std::string& name, LuaStack* stack, const ARGS&... args)
 	{
 		stack->push_from_global(name);
-		if (!stack->check_type<LuaTypeFunction>(-1))
+		if (!stack->check_type<LuaFunction>(-1))
 		{
 			stack->pop_from_stack(1);
 			throw std::logic_error(std::format("{} is not a function", name));
@@ -189,7 +190,21 @@ namespace LT {
 		}
 		else if constexpr (std::is_same<T, LuaTable>::value)
 		{
-			push_stack_obj(value.get_id());
+			if (value.m_Stack == this)
+			{
+				push_stack_obj(value.get_id());
+			}
+			else if (true) // TODO: check that it's from a related thread
+			{
+				throw std::logic_error("Getting tables from diferent threads has not been implemented");
+				// TODO: get table ref through the global table
+				// value.m_Stack->set_global(THREAD_CHANNEL, value);
+				// push_from_global(THREAD_CHANNEL);
+			}
+			else
+			{
+				throw std::logic_error("You cannot push a table from an unrelated LuaState");
+			}
 		}
 		else
 		{
@@ -276,34 +291,35 @@ namespace LT {
 	}
 
 	template<LuaType type>
-	bool LuaStack::check_type(int32_t idx) const {
+	bool LuaStack::check_type(int32_t idx) const noexcept
+	{
 		check_idx(idx);
 
-		if constexpr (type == LuaTypeNil)
+		if constexpr (std::is_same<type, LuaNil>::value)
 		{
 			return lua_isnil(m_State, idx);
 		}
-		if constexpr (type == LuaTypeBoolean)
+		if constexpr (std::is_same<type, bool>::value)
 		{
 			return lua_isboolean(m_State, idx);
 		}
-		else if constexpr (type == LuaTypeInteger)
+		else if constexpr (std::is_integral<type>::value)
 		{
 			return lua_isinteger(m_State, idx);
 		}
-		else if constexpr (type == LuaTypeNumber)
+		else if constexpr (std::is_floating_point<type>::value)
 		{
 			return lua_isnumber(m_State, idx);
 		}
-		else if constexpr (type == LuaTypeString)
+		else if constexpr (std::is_same<type, std::string>::value)
 		{
 			return lua_isstring(m_State, idx);
 		}
-		else if constexpr (type == LuaTypeTable)
+		else if constexpr (std::is_same<type, LuaTable>::value)
 		{
 			return lua_istable(m_State, idx);
 		}
-		else if constexpr (type == LuaTypeFunction)
+		else if constexpr (std::is_same<type, LuaFunction>::value)
 		{
 			return lua_isfunction(m_State, idx);
 		}
