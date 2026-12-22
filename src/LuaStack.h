@@ -12,12 +12,18 @@ extern "C" {
 #include <filesystem>
 #include <stdexcept>
 #include <optional>
+#include <variant>
+#include <vector>
 
 namespace LT {
 
 	struct LuaNil {};
 	struct LuaFunction {};
 	class LuaTable;
+	class LuaValue;
+
+	using LuaValueList = std::vector<LuaValue>;
+
 
 	template<typename T>
 	concept LuaType =
@@ -27,7 +33,8 @@ namespace LT {
 		std::is_floating_point<T>::value ||
 		std::is_same<T, std::string>::value ||
 		std::is_same<T, LuaTable>::value ||
-		std::is_same<T, LuaFunction>::value;
+		std::is_same<T, LuaFunction>::value ||
+		std::is_same<T, LuaValueList>::value;
 
 	class LuaStack
 	{

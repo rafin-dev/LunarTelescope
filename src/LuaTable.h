@@ -16,11 +16,11 @@ namespace LT {
 	{
 	public:
 		LuaTable() = default;
-		LuaTable(const LuaTable& table);
+		LuaTable(const LuaTable& table) noexcept;
+		LuaTable& operator=(const LuaTable& table) noexcept;
 		~LuaTable() noexcept;
 
 		LuaTable(LuaTable&& table) noexcept;
-
 		LuaTable& operator=(LuaTable&& table) noexcept;
 
 		template<typename K, typename V>
@@ -60,3 +60,5 @@ namespace LT {
 	}
 
 }
+
+#include "LuaValue.h"

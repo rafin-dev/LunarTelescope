@@ -6,13 +6,24 @@
 
 namespace LT {
 	
-	LuaTable::LuaTable(const LuaTable& table)
+	LuaTable::LuaTable(const LuaTable& table) noexcept
 	{
 		m_Stack = table.m_Stack;
 		table.push_to_stack();
 
 		m_Stack->insert_stack_object(get_id());
 		m_Stack->pop_from_stack(1);
+	}
+
+	LuaTable& LuaTable::operator=(const LuaTable& table) noexcept
+	{
+		m_Stack->remove_stack_object(get_id());
+
+		table.push_to_stack();
+		m_Stack->insert_stack_object(get_id());
+		m_Stack->pop_from_stack(1);
+
+		return *this;
 	}
 
 	LuaTable::~LuaTable() noexcept
