@@ -46,14 +46,24 @@ namespace LT {
 		}
 	}
 
-	void LuaState::load_file(const std::filesystem::path& file)
+	LuaValue LuaState::load_file(const std::filesystem::path& file)
 	{
 		if (!std::filesystem::exists(file))
 		{
 			throw std::invalid_argument(std::format("File {} does not exist!", file.string()));
 		}
 
-		m_Stack->load_file(file);
+		return std::move(m_Stack->load_file(file));
+	}
+
+	LuaValue LuaState::do_string(const std::string& code)
+	{
+		return std::move(m_Stack->do_string(code));
+	}
+
+	LuaValue LuaState::call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args)
+	{
+		return std::move(m_Stack->call_func_with_value(name, args));
 	}
 
 	LuaTable LuaState::new_table()

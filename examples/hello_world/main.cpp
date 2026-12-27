@@ -21,17 +21,21 @@ int main()
 		LT::LuaState state;
 		state.register_func<testing>("testing");
 		state.register_func<testing2>("test2");
-		state.load_file("helloWorld.lua");
+		std::ignore = state.load_file("helloWorld.lua");
 		{
 			auto table = state.get_global_variable<LT::LuaTable>("hello");
-			std::cout << "G: " << *table->get_field<const char*, int>("hi") << std::endl;
+			std::cout << "G: " << *table->get_field<std::string, int>("hi") << std::endl;
 
 			auto localTable = state.call_func<LT::LuaTable>("ret_table");
-			std::cout << *localTable->get_field<const char*, std::string>("test") << std::endl;
-			localTable->set_field<const char*, const char*>("test", "Goodbye world!");
-			std::cout << "L: " << *localTable->get_field<const char*, std::string>("test") << std::endl;
+			std::cout << *localTable->get_field<std::string, std::string>("test") << std::endl;
+			localTable->set_field(LT::LuaValue(std::string("test")), LT::LuaValue(std::string("Goodbye world!")));
+			std::cout << "L: " << *localTable->get_field<std::string, std::string>("test") << std::endl;
 
 			state.call_func_no_ret("use_table", *table, *localTable);
+		}
+		{
+			LT::LuaValueList rets = state.call_func_with_value("multipl_ret").move_from<LT::LuaValueList>();
+			std::cout << "0: " << rets[0].copy<int>() << " 1: " << rets[1].copy<std::string>() << " 2: " << rets[2].copy<bool>() << std::endl;
 		}
 		std::cout << *state.call_func<int>("lua_fun", 10) << std::endl;
 	}

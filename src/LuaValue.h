@@ -7,6 +7,22 @@
 
 namespace LT {
 
+	class LuaTable;
+	class LuaFunction;
+
+	// Matches the variant inside LuaValue
+	enum LuaValueTypes : size_t
+	{
+		LuaV_Nil = 0,
+		LuaV_Bool,
+		LuaV_Int,
+		LuaV_Float,
+		LuaV_String,
+		LuaV_Table,
+		LuaV_Func,
+		LuaV_List,
+	};
+
 	class LuaValue
 	{
 	public:
@@ -27,7 +43,12 @@ namespace LT {
 		template<LuaType T>
 		[[nodiscard]] bool is_type() const noexcept;
 
-		// Return a reference to the value
+		[[nodiscard]] inline LuaValueTypes get_type() const noexcept
+		{
+			return static_cast<LuaValueTypes>(m_Value.index());
+		}
+
+		// Returns a copy of the value
 		// Throws if the type does not match or is nil
 		template<LuaType T>
 		[[nodiscard]] inline T copy() const;

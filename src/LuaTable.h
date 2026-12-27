@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LuaObject.h"
 #include "LuaStack.h"
 
 extern "C" {
@@ -12,24 +13,27 @@ extern "C" {
 
 namespace LT {
 
-	class LuaTable
+	class LuaValue;
+
+	class LuaTable : public LuaObject
 	{
 	public:
 		LuaTable() = default;
 		LuaTable(const LuaTable& table) noexcept;
 		LuaTable& operator=(const LuaTable& table) noexcept;
-		~LuaTable() noexcept;
+		~LuaTable() noexcept override;
 
 		LuaTable(LuaTable&& table) noexcept;
 		LuaTable& operator=(LuaTable&& table) noexcept;
 
-		template<typename K, typename V>
+		template<LuaTypeOrValue K, LuaType V>
 		[[nodiscard]] std::optional<V> get_field(const K& key);
 
-		template<typename K, typename V>
-		void set_field(const K& key, const V& value);
+		template<LuaTypeOrValue K>
+		[[nodiscard]] LuaValue get_field_as_value(const K& key);
 
-		[[nodiscard]] std::intptr_t get_id() const { return std::intptr_t(this); }
+		template<LuaTypeOrValue K, LuaTypeOrValue V>
+		void set_field(const K& key, const V& value);
 
 	private:
 		LuaTable(LuaStack* stack);
@@ -42,7 +46,7 @@ namespace LT {
 		friend class LuaStack;
 	};
 
-	template<typename K, typename V>
+	template<LuaTypeOrValue K, LuaType V>
 	std::optional<V> LuaTable::get_field(const K& key)
 	{
 		push_to_stack();
@@ -51,7 +55,17 @@ namespace LT {
 		return std::move(field);
 	}
 
-	template<typename K, typename V>
+	template<LuaTypeOrValue K>
+	LuaValue LuaTable::get_field_as_value(const K& key)
+	{
+		push_to_stack();
+		LuaValue field = m_Stack->get_table_field_as_value(key);
+		m_Stack->pop_from_stack(1);
+
+		return std::move(field);
+	}
+
+	template<LuaTypeOrValue K, LuaTypeOrValue V>
 	void LuaTable::set_field(const K& key, const V& value)
 	{
 		push_to_stack();

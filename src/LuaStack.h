@@ -24,7 +24,6 @@ namespace LT {
 
 	using LuaValueList = std::vector<LuaValue>;
 
-
 	template<typename T>
 	concept LuaType =
 		std::is_same<T, LuaNil>::value ||
@@ -35,6 +34,9 @@ namespace LT {
 		std::is_same<T, LuaTable>::value ||
 		std::is_same<T, LuaFunction>::value ||
 		std::is_same<T, LuaValueList>::value;
+
+	template<typename T>
+	concept LuaTypeOrValue = LuaType<T> || std::is_same<T, LuaValue>::value;
 
 	class LuaStack
 	{
@@ -51,17 +53,28 @@ namespace LT {
 		void new_state_ref() noexcept { m_DependantObjectsCount += 1; }
 		void delete_state_ref() noexcept { m_DependantObjectsCount -= 1; }
 
-		void load_file(const std::filesystem::path& file);
-		void do_string(const std::string& code);
+		[[nodiscard]] LuaValue load_file(const std::filesystem::path& file);
+		[[nodiscard]] LuaValue do_string(const std::string & code);
 
-		template<typename R, typename... ARGS>
+		template<typename R, LuaTypeOrValue... ARGS>
 		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
-		template<typename... ARGS>
+		template<LuaTypeOrValue... ARGS>
 		void call_func_no_ret(const std::string& name, const ARGS&... args);
+
+		// Used for functions that return more than 1 type of value or more than 1 value
+		[[nodiscard]] LuaValue call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args);
+
+		template<LuaType R, LuaTypeOrValue... ARGS>
+		[[nodiscard]] std::optional<R> call_top_of_stack(const ARGS&... args);
+
+		template<LuaTypeOrValue... ARGS>
+		void call_top_of_stack_no_ret(const ARGS&... args);
+
+		[[nodiscard]] LuaValue call_top_of_stack_with_value(std::initializer_list<LuaValue> args);
 
 		void push_from_global(const std::string& name);
 		
-		template<typename T>
+		template<LuaType T>
 		void set_global(const std::string& name, const T& value);
 
 		void push_new_table();
@@ -75,21 +88,25 @@ namespace LT {
 
 		void push_stack_obj(std::intptr_t obj);
 
-		template<typename T>
+		template<LuaTypeOrValue T>
 		void push_to_stack(const T& value);
+		void push_value_to_stack(const LuaValue& value);
 
 		void pop_from_stack(int32_t count);
 
 		// Should only be used after catching an exception
 		void clean_stack();
 
-		template<typename T>
+		template<LuaType T>
 		[[nodiscard]] std::optional<T> get_from_stack(int32_t idx);
+		[[nodiscard]] LuaValue get_value_from_stack(int32_t idx);
 
-		template<typename K, typename V>
+		template<LuaTypeOrValue K, LuaType V>
 		[[nodiscard]] std::optional<V> get_table_field(const K& key);
+		template<LuaTypeOrValue K>
+		[[nodiscard]] LuaValue get_table_field_as_value(const K& key);
 
-		template<typename K, typename V>
+		template<LuaTypeOrValue K, LuaTypeOrValue V>
 		void set_table_field(const K& key, const V& value);
 
 		void register_func(const std::string& name, lua_CFunction func);
@@ -121,26 +138,41 @@ namespace LT {
 		std::unordered_map<std::intptr_t, int> m_DependObjStackPos;
 	};
 
-	template<typename... ARGS>
-	void set_up_func_call(const std::string& name, LuaStack* stack, const ARGS&... args)
+	bool value_is_list(const LuaValue& v);
+
+	template<typename R, LuaTypeOrValue ...ARGS>
+	std::optional<R> LuaStack::call_func(const std::string& name, const ARGS & ...args)
 	{
-		stack->push_from_global(name);
-		if (!stack->check_type<LuaFunction>(-1))
+		push_from_global(name);
+		if (!check_type<LuaFunction>(-1))
 		{
-			stack->pop_from_stack(1);
+			pop_from_stack(1);
+			throw std::logic_error(std::format("{} is not a function", name));
+		}
+		
+		return std::move(call_top_of_stack<R>(args...));
+	}
+
+	template<LuaTypeOrValue ...ARGS>
+	void LuaStack::call_func_no_ret(const std::string& name, const ARGS&... args)
+	{
+		push_from_global(name);
+		if (!check_type<LuaFunction>(-1))
+		{
+			pop_from_stack(1);
 			throw std::logic_error(std::format("{} is not a function", name));
 		}
 
-		([&]
-		{
-			stack->push_to_stack(args);
-		} (), ...);
+		call_top_of_stack_no_ret(args...);
 	}
 
-	template<typename R, typename ...ARGS>
-	std::optional<R> LuaStack::call_func(const std::string& name, const ARGS & ...args)
+	template<LuaType R, LuaTypeOrValue ...ARGS>
+	std::optional<R> LuaStack::call_top_of_stack(const ARGS & ...args)
 	{
-		set_up_func_call(name, this, args...);
+		([&]
+		{
+			push_to_stack(args);
+		} (), ...);
 
 		if (lua_pcall(m_State, sizeof...(ARGS), 1, 0) != LUA_OK)
 		{
@@ -150,13 +182,16 @@ namespace LT {
 		auto result = get_from_stack<R>(-1);
 		pop_from_stack(1);
 
-		return result;
+		return std::move(result);
 	}
 
-	template<typename ...ARGS>
-	void LuaStack::call_func_no_ret(const std::string& name, const ARGS & ...args)
+	template<LuaTypeOrValue ...ARGS>
+	void LuaStack::call_top_of_stack_no_ret(const ARGS&... args)
 	{
-		set_up_func_call(name, this, args...);
+		([&]
+		{
+			push_to_stack(args);
+		} (), ...);
 
 		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != LUA_OK)
 		{
@@ -164,7 +199,7 @@ namespace LT {
 		}
 	}
 
-	template<typename T>
+	template<LuaType T>
 	void LuaStack::set_global(const std::string& name, const T& value)
 	{
 		push_to_stack(value);
@@ -172,10 +207,14 @@ namespace LT {
 		lua_setglobal(m_State, name.c_str());
 	}
 
-	template<typename T>
+	template<LuaTypeOrValue T>
 	void LuaStack::push_to_stack(const T& value)
 	{
-		if constexpr (std::is_same<T, bool>::value)
+		if constexpr (std::is_same<T, LuaValue>::value)
+		{
+			push_value_to_stack(value);
+		}
+		else if constexpr (std::is_same<T, bool>::value)
 		{
 			lua_pushboolean(m_State, value);
 		}
@@ -219,7 +258,7 @@ namespace LT {
 		}
 	}
 
-	template<typename T>
+	template<LuaType T>
 	std::optional<T> LuaStack::get_from_stack(int32_t idx)
 	{
 		check_idx(idx);
@@ -267,9 +306,17 @@ namespace LT {
 		return std::move(result);
 	}
 
-	template<typename K, typename V>
+	template<LuaTypeOrValue K, LuaType V>
 	std::optional<V> LuaStack::get_table_field(const K& key)
 	{
+		if constexpr (std::is_same<K, LuaValue>::value)
+		{
+			if (value_is_list(key))
+			{
+				return;
+			}
+		}
+
 		if (!lua_istable(m_State, -1))
 		{
 			throw std::logic_error("Not a table");
@@ -284,9 +331,49 @@ namespace LT {
 		return std::move(result);
 	}
 
-	template<typename K, typename V>
+	template<LuaTypeOrValue K>
+	LuaValue LuaStack::get_table_field_as_value(const K& key)
+	{
+		if constexpr (std::is_same<K, LuaValue>::value)
+		{
+			if (value_is_list(key))
+			{
+				return;
+			}
+		}
+
+		if (!lua_istable(m_State, -1))
+		{
+			throw std::logic_error("Not a table");
+		}
+		push_to_stack(key);
+
+		lua_gettable(m_State, -2);
+		LuaValue result = get_value_from_stack(-1);
+		// Pop value and leave table
+		pop_from_stack(1);
+
+		return std::move(result);
+	}
+
+	template<LuaTypeOrValue K, LuaTypeOrValue V>
 	void LuaStack::set_table_field(const K& key, const V& value)
 	{
+		if constexpr (std::is_same<K, LuaValue>::value)
+		{
+			if (value_is_list(key))
+			{
+				return;
+			}
+		}
+		if constexpr (std::is_same<V, LuaValue>::value)
+		{
+			if (value_is_list(value))
+			{
+				return;
+			}
+		}
+
 		if (!lua_istable(m_State, -1))
 		{
 			throw std::logic_error("Not a table");

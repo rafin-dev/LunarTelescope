@@ -24,3 +24,7 @@ function use_table(gTable, lTable)
 	print("global: " .. gTable.hi)
 	print("local: " .. lTable.test)
 end
+
+function multipl_ret()
+	return 10, "Test", false
+end

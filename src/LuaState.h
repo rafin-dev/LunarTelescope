@@ -1,7 +1,6 @@
 #pragma once
 
 #include "LuaStack.h"
-#include "LuaTable.h"
 
 extern "C" {
 #include <lua.h>
@@ -25,20 +24,23 @@ namespace LT {
 		LuaState(const LuaState& state) = delete;
 		LuaState& operator=(const LuaState& state) = delete;
 
-		void load_file(const std::filesystem::path& file);
+		[[nodiscard]] LuaValue load_file(const std::filesystem::path& file);
+		[[nodiscard]] LuaValue do_string(const std::string& code);
 
 		template<auto func>
 		void register_func(const std::string& name);
 
-		template<typename R, typename... ARGS>
+		template<LuaType R, LuaType... ARGS>
 		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
-		template<typename... ARGS>
+		template<LuaType... ARGS>
 		void call_func_no_ret(const std::string& name, const ARGS&... args);
 
-		template<typename T>
-		[[nodiscard]] std::optional<T> get_global_variable(const std::string& name);
+		[[nodiscard]] LuaValue call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args = {});
 
-		template<typename T>
+		template<LuaType T>
+		[[nodiscard]] std::optional<T> get_global_variable(const std::string& name) noexcept;
+
+		template<LuaType T>
 		void set_global_variable(const std::string& name, const T& value);
 
 		[[nodiscard]] LuaTable new_table();
@@ -117,28 +119,34 @@ namespace LT {
 		m_Stack->register_func(name, get_caller<func>(func));
 	}
 
-	template<typename R, typename ...ARGS>
+	template<LuaType R, LuaType ...ARGS>
 	std::optional<R> LuaState::call_func(const std::string& name, const ARGS&... args)
 	{
 		return std::move(m_Stack->call_func<R>(name, args...));
 	}
 
-	template<typename ...ARGS>
+	template<LuaType ...ARGS>
 	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args)
 	{
 		m_Stack->call_func_no_ret(name, args...);
 	}
 
-	template<typename T>
-	std::optional<T> LuaState::get_global_variable(const std::string& name)
+	template<LuaType T>
+	std::optional<T> LuaState::get_global_variable(const std::string& name) noexcept
 	{
 		m_Stack->push_from_global(name);
-		auto result = m_Stack->get_from_stack<T>(-1);
+		std::optional<T> result = std::nullopt;
+
+		if (m_Stack->check_type<T>(-1))
+		{
+			result = m_Stack->get_from_stack<T>(-1);
+		}
+		
 		m_Stack->pop_from_stack(1);
 		return std::move(result);
 	}
 
-	template<typename T>
+	template<LuaType T>
 	void LuaState::set_global_variable(const std::string& name, const T& value)
 	{
 		m_Stack->set_global(name, value);

@@ -1,4 +1,5 @@
 #include "LuaStack.h"
+#include "LuaTable.h"
 
 extern "C" {
 #include <lua.h>
@@ -58,20 +59,77 @@ namespace LT {
 		return stack;
 	}
 
-	void LuaStack::load_file(const std::filesystem::path& file)
+	[[nodiscard]] LuaValue LuaStack::load_file(const std::filesystem::path& file)
 	{
-		if (luaL_dofile(m_State, file.string().c_str()))
+		int beforeCount = get_count_over_clean();
+
+		if (luaL_loadfile(m_State, file.string().c_str()) != LUA_OK)
 		{
 			throw std::runtime_error(*get_from_stack<std::string>(-1));
 		}
+
+		return std::move(call_top_of_stack_with_value({}));
 	}
 
-	void LuaStack::do_string(const std::string& code)
+	[[nodiscard]] LuaValue LuaStack::do_string(const std::string& code)
 	{
-		if (luaL_dostring(m_State, code.c_str()))
+		if (luaL_loadstring(m_State, code.c_str()))
 		{
 			throw std::runtime_error(*get_from_stack<std::string>(-1));
 		}
+
+		return std::move(call_top_of_stack_with_value({}));
+	}
+
+	LuaValue LuaStack::call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args)
+	{
+		lua_getglobal(m_State, name.c_str());
+		if (!check_type<LuaFunction>(-1))
+		{
+			pop_from_stack(1);
+			throw std::logic_error(std::format("{} is not a function", name));
+		}
+
+		return std::move(call_top_of_stack_with_value(std::move(args)));
+	}
+
+	LuaValue LuaStack::call_top_of_stack_with_value(std::initializer_list<LuaValue> args)
+	{
+		// Account for the function in the stack
+		int beforeCount = get_count_over_clean() - 1;
+
+		for (auto& arg : args)
+		{
+			push_value_to_stack(arg);
+		}
+
+		if (lua_pcall(m_State, args.size(), LUA_MULTRET, 0) != LUA_OK)
+		{
+			throw std::runtime_error(*get_from_stack<std::string>(-1));
+		}
+
+		uint32_t retCount = get_count_over_clean() - beforeCount;
+		if (retCount == 0)
+		{
+			return LuaNil();
+		}
+		else if (retCount == 1)
+		{
+			LuaValue value = get_value_from_stack(-1);
+			pop_from_stack(-1);
+			return std::move(value);
+		}
+		
+		LuaValueList retv;
+		retv.reserve(retCount);
+
+		for (int i = -retCount; i != 0; i++)
+		{
+			retv.emplace_back(get_value_from_stack(i));
+		}
+		pop_from_stack(retCount);
+
+		return std::move(retv);
 	}
 
 	void LuaStack::push_from_global(const std::string& name)
@@ -102,6 +160,8 @@ namespace LT {
 		m_DependObjStackPos.insert(std::pair(key, -1));
 
 		m_DependantObjectsCount += 1;
+
+		lua_checkstack(m_State, LUA_MINSTACK);
 	}
 
 	void LuaStack::remove_stack_object(std::intptr_t key)
@@ -145,6 +205,84 @@ namespace LT {
 		lua_pushvalue(m_State, ite->second - get_count_over_clean());
 	}
 
+	void LuaStack::push_value_to_stack(const LuaValue& value)
+	{
+		LuaValueTypes type = value.get_type();
+		switch (type)
+		{
+		case LT::LuaV_Nil:
+			lua_pushnil(m_State);
+			break;
+
+		case LT::LuaV_Bool:
+			lua_pushboolean(m_State, value.copy<bool>());
+			break;
+		case LT::LuaV_Int:
+			lua_pushinteger(m_State, value.copy<lua_Integer>());
+			break;
+		case LT::LuaV_Float:
+			lua_pushnumber(m_State, value.copy<lua_Number>());
+			break;
+		case LT::LuaV_String:
+			lua_pushstring(m_State, value.copy<std::string>().c_str());
+			break;
+		case LT::LuaV_Table:
+			value.copy<LuaTable>().push_to_stack();
+			break;
+		case LT::LuaV_Func:
+			// TODO:
+			throw std::logic_error("Cannot push functions yet");
+			break;
+		case LT::LuaV_List:
+			for (auto& v : value.copy<LuaValueList>())
+			{
+				push_value_to_stack(v);
+			}
+			break;
+
+		default:
+			// Should never happen
+			throw std::runtime_error("LuaValue was in a invalid state");
+			break;
+		}
+	}
+
+	LuaValue LuaStack::get_value_from_stack(int32_t idx)
+	{
+		check_idx(idx);
+
+		auto type = lua_type(m_State, idx);
+		switch (type)
+		{
+		case LUA_TNIL:
+			return LuaNil();
+
+		case LUA_TNUMBER:
+			if (lua_isinteger(m_State, idx)) { return lua_tointeger(m_State, idx); }
+			return lua_tonumber(m_State, idx);
+
+		case LUA_TBOOLEAN:
+			return static_cast<bool>(lua_toboolean(m_State, idx));
+
+		case LUA_TSTRING:
+			return std::string(lua_tostring(m_State, idx));
+
+		case LUA_TFUNCTION:
+			[[fallthrough]];
+		case LUA_TUSERDATA:
+			[[fallthrough]];
+		case LUA_TTHREAD:
+			[[fallthrough]];
+		case LUA_TLIGHTUSERDATA:
+			throw std::logic_error("Uninplemented");
+
+		default:
+			break;
+		}
+
+		return LuaNil();
+	}
+
 	void LuaStack::pop_from_stack(int32_t count)
 	{
 		if (count < 0 || count > get_count_over_clean())
@@ -169,6 +307,11 @@ namespace LT {
 	LuaStack::LuaStack(lua_State* state)
 		: m_State(state)
 	{
+	}
+
+	bool value_is_list(const LuaValue& v)
+	{
+		return v.is_type<LuaValueList>();
 	}
 
 }
