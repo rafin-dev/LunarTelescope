@@ -7,9 +7,6 @@
 
 namespace LT {
 
-	class LuaTable;
-	class LuaFunction;
-
 	// Matches the variant inside LuaValue
 	enum LuaValueTypes : size_t
 	{

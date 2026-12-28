@@ -12,6 +12,7 @@ std::string testing(std::string str, int a, float b)
 void testing2(LT::LuaState* state)
 {
 	state->call_func_no_ret("lua_fun", 999);
+	std::cout << "Called test2" << std::endl;
 }
 
 int main()
@@ -36,6 +37,10 @@ int main()
 		{
 			LT::LuaValueList rets = state.call_func_with_value("multipl_ret").move_from<LT::LuaValueList>();
 			std::cout << "0: " << rets[0].copy<int>() << " 1: " << rets[1].copy<std::string>() << " 2: " << rets[2].copy<bool>() << std::endl;
+		}
+		{
+			LT::LuaFunction func = state.get_global_variable<LT::LuaFunction>("test2").value();
+			func();
 		}
 		std::cout << *state.call_func<int>("lua_fun", 10) << std::endl;
 	}

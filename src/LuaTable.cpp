@@ -1,4 +1,4 @@
-#include "LuaTable.h"
+#include "LuaObjects.h"
 
 #include <format>
 #include <iostream>
@@ -17,32 +17,14 @@ namespace LT {
 
 	LuaTable& LuaTable::operator=(const LuaTable& table) noexcept
 	{
-		m_Stack->remove_stack_object(get_id());
+		this->~LuaTable();
 
+		m_Stack = table.m_Stack;
 		table.push_to_stack();
 		m_Stack->insert_stack_object(get_id());
 		m_Stack->pop_from_stack(1);
 
 		return *this;
-	}
-
-	LuaTable::~LuaTable() noexcept
-	{
-		// if table has been moved
-		if (m_Stack == nullptr)
-		{
-			return;
-		}
-
-		try
-		{
-			m_Stack->remove_stack_object(get_id());
-		}
-		catch (std::exception e)
-		{
-			std::cerr << e.what() << std::endl;
-		}
-		m_Stack = nullptr;
 	}
 	
 	LuaTable::LuaTable(LuaTable&& table) noexcept
@@ -80,11 +62,6 @@ namespace LT {
 		}
 
 		m_Stack->insert_stack_object(get_id());
-	}
-
-	void LuaTable::push_to_stack() const
-	{
-		m_Stack->push_stack_obj(get_id());
 	}
 
 }

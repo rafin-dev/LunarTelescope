@@ -18,7 +18,7 @@ extern "C" {
 namespace LT {
 
 	struct LuaNil {};
-	struct LuaFunction {};
+	class LuaFunction;
 	class LuaTable;
 	class LuaValue;
 
@@ -295,6 +295,15 @@ namespace LT {
 			{
 				lua_pushvalue(m_State, idx);
 				result.emplace(LuaTable(this));
+				pop_from_stack(1);
+			}
+		}
+		else if constexpr (std::is_same<T, LuaFunction>::value)
+		{
+			if (lua_isfunction(m_State, idx))
+			{
+				lua_pushvalue(m_State, idx);
+				result = LuaFunction(this);
 				pop_from_stack(1);
 			}
 		}
