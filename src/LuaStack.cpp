@@ -13,6 +13,14 @@ extern "C" {
 
 namespace LT {
 
+	static int destroy_stack(lua_State* state)
+	{
+		LuaStack* stack = LuaStack::get_stack(state);
+		stack->~LuaStack();
+
+		return 0;
+	}
+
 	LuaStack* LuaStack::create_stack_manager_for_state(lua_State* state)
 	{
 		// Make sure state doesn't already have a stack manager
@@ -34,10 +42,23 @@ namespace LT {
 		// in-place constructor call
 		new (uData) LuaStack(state);
 
+		// Set metatable so that Lua itself calls the destructor for LuaStack
 		luaL_newmetatable(state, STACK_METATABLE_NAME);
+
+		lua_pushstring(state, "__index");
+		lua_pushvalue(state, -2);
+		lua_settable(state, -3);
+
+		lua_pushstring(state, "__gc");
+		lua_pushcfunction(state, destroy_stack);
+		lua_settable(state, -3);
+
 		lua_setmetatable(state, -2);
 
 		lua_settable(state, LUA_REGISTRYINDEX);
+
+		// Start lua stack with extra size
+		lua_checkstack(state, LUA_MINSTACK * 2);
 
 		return uData;
 	}
@@ -147,7 +168,12 @@ namespace LT {
 		lua_pushcfunction(m_State, func);
 	}
 
-	void LuaStack::insert_stack_object(std::intptr_t key)
+	void LuaStack::push_new_userdata(size_t size)
+	{
+		lua_newuserdata(m_State, size);
+	}
+
+	void LuaStack::insert_stack_object(intptr_t key)
 	{
 		if (m_DependObjStackPos.contains(key))
 		{
@@ -169,7 +195,7 @@ namespace LT {
 		lua_checkstack(m_State, LUA_MINSTACK);
 	}
 
-	void LuaStack::remove_stack_object(std::intptr_t key)
+	void LuaStack::remove_stack_object(intptr_t key)
 	{
 		auto ite = m_DependObjStackPos.find(key);
 		if (ite == m_DependObjStackPos.end())
@@ -192,14 +218,14 @@ namespace LT {
 		m_DependantObjectsCount -= 1;
 	}
 
-	void LuaStack::move_stack_object(std::intptr_t oldKey, std::intptr_t newKey)
+	void LuaStack::move_stack_object(intptr_t oldKey, intptr_t newKey)
 	{
 		auto ext = m_DependObjStackPos.extract(oldKey);
 		ext.key() = newKey;
 		m_DependObjStackPos.insert(std::move(ext));
 	}
 
-	void LuaStack::push_stack_obj(std::intptr_t obj)
+	void LuaStack::push_stack_obj(intptr_t obj)
 	{
 		auto ite = m_DependObjStackPos.find(obj);
 		if (ite == m_DependObjStackPos.end())

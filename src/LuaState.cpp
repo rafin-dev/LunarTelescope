@@ -91,15 +91,14 @@ namespace LT {
 					m_Stack->get_dependant_count(),
 					m_Stack->get_count_over_clean()));
 			}
-			
-			m_Stack->~LuaStack();
-			m_Stack = nullptr;
-		}
+		
+			if (m_State != nullptr)
+			{
+				lua_close(m_State);
+				m_State = nullptr;
+			}
 
-		if (m_State != nullptr)
-		{
-			lua_close(m_State);
-			m_State = nullptr;
+			m_Stack = nullptr;
 		}
 
 		// Since the method is called by the noexcept destructor, which will absord and ignore the exception

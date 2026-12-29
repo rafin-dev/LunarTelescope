@@ -1,3 +1,6 @@
+local usrdt = Greet.new()
+usrdt:say_hi()
+
 print(testing("Test", 52, 89.6))
 print(10)
 io.write("Type your name: ")

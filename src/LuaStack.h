@@ -23,6 +23,7 @@ namespace LT {
 
 	struct LuaNil {};
 	class LuaValue;
+	struct LuaMetaTableData;
 
 	using LuaValueList = std::vector<LuaValue>;
 
@@ -82,15 +83,19 @@ namespace LT {
 
 		void push_new_table();
 		void push_function(lua_CFunction func);
+		void push_new_userdata(size_t size);
+
+		template<typename T>
+		void set_userdata_metatable(int32_t idx);
 
 		// Associates the top of the stack with the given key
-		void insert_stack_object(std::intptr_t key);
+		void insert_stack_object(intptr_t key);
 		// Removes given key and adjust necessary indexes
-		void remove_stack_object(std::intptr_t key);
+		void remove_stack_object(intptr_t key);
 		// Changes ownership of stack index
-		void move_stack_object(std::intptr_t oldKey, std::intptr_t newKey);
+		void move_stack_object(intptr_t oldKey, intptr_t newKey);
 
-		void push_stack_obj(std::intptr_t obj);
+		void push_stack_obj(intptr_t obj);
 
 		template<LuaTypeOrValue T>
 		void push_to_stack(const T& value);
@@ -105,6 +110,9 @@ namespace LT {
 		[[nodiscard]] std::optional<T> get_from_stack(int32_t idx);
 		[[nodiscard]] LuaValue get_value_from_stack(int32_t idx);
 
+		template<typename T>
+		T* get_userdata_from_stack(int32_t idx);
+
 		template<LuaTypeOrValue K, LuaType V>
 		[[nodiscard]] std::optional<V> get_table_field(const K& key);
 		template<LuaTypeOrValue K>
@@ -114,6 +122,9 @@ namespace LT {
 		void set_table_field(const K& key, const V& value);
 
 		void register_func(const std::string& name, lua_CFunction func);
+
+		template<typename T>
+		void register_metatable(const LuaMetaTableData& table);
 
 		template<LuaType type>
 		[[nodiscard]] bool check_type(int32_t idx) const noexcept;
@@ -139,7 +150,9 @@ namespace LT {
 		int32_t m_DependantObjectsCount = 0;
 
 		// Used by living LuaTables, LuaFunctions, etc... to keep track of their lua objects on the stack
-		std::unordered_map<std::intptr_t, int> m_DependObjStackPos;
+		std::unordered_map<intptr_t, int> m_DependObjStackPos;
+
+		std::unordered_map<uint32_t, std::string> m_Metatables;
 	};
 
 	bool value_is_list(const LuaValue& v);
@@ -255,6 +268,14 @@ namespace LT {
 			{
 				throw std::logic_error("You cannot push a table from an unrelated LuaState");
 			}
+		}
+		else if constexpr (std::is_same<T, LuaFunction>::value)
+		{
+			push_stack_obj(value.get_id());
+		}
+		else if constexpr (std::is_same<T, LuaUserData>::value)
+		{
+			push_stack_obj(value.get_id());
 		}
 		else
 		{
@@ -438,6 +459,10 @@ namespace LT {
 		else if constexpr (std::is_same<type, LuaFunction>::value)
 		{
 			return lua_isfunction(m_State, idx);
+		}
+		else if constexpr (std::is_same<type, LuaUserData>::value)
+		{
+			return lua_isuserdata(m_State, idx);
 		}
 		else
 		{

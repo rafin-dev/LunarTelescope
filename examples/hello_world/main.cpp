@@ -15,11 +15,44 @@ void testing2(LT::LuaState* state)
 	std::cout << "Called test2" << std::endl;
 }
 
+class Greet
+{
+public:
+	Greet() = default;
+	static LT::LuaUserData create(LT::LuaState* state) 
+	{ 
+		auto data = state->create_userdata<Greet>();
+		auto* ptr = data.get<Greet>();
+		new (ptr) Greet();
+		return std::move(data);
+	}
+	~Greet()
+	{
+		std::cout << "Deleting " << Name << std::endl;
+	}
+	void destroy() { this->~Greet(); }
+
+	void say_hi()
+	{
+		std::cout << Name << " says hi!" << std::endl;
+	}
+
+	static LT::LuaMetaTableData register_class(LT::LuaState* state)
+	{
+		return LT::LuaMetaTableData(std::string("Greet"),
+			state->create_function<Greet::create>(), state->create_method<&Greet::destroy>(),
+			{ { "say_hi", state->create_method<&Greet::say_hi>() } });
+	}
+
+	std::string Name = "Rafael";
+};
+
 int main()
 {
 	try 
 	{
 		LT::LuaState state;
+		state.register_classes<Greet>();
 		state.register_func<testing>("testing");
 		state.register_func<testing2>("test2");
 		std::ignore = state.load_file("helloWorld.lua");
@@ -40,7 +73,7 @@ int main()
 		}
 		{
 			LT::LuaFunction func = state.get_global_variable<LT::LuaFunction>("test2").value();
-			func();
+			std::ignore = func();
 		}
 		std::cout << *state.call_func<int>("lua_fun", 10) << std::endl;
 	}

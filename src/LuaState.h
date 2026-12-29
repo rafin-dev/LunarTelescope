@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LuaStack.h"
+#include "LuaObjects/LuaObjects.h"
 
 extern "C" {
 #include <lua.h>
@@ -48,6 +49,27 @@ namespace LT {
 		template<auto func>
 		[[nodiscard]] LuaFunction create_function();
 
+		template<auto func>
+		[[nodiscard]] LuaFunction create_method();
+
+		template<typename T>
+		[[nodiscard]] LuaUserData create_userdata();
+
+		template<typename T>
+		void register_metatable(const LuaMetaTableData& table)
+		{
+			m_Stack->register_metatable<T>(table);
+		}
+
+		template<typename... ARGS>
+		void register_classes()
+		{
+			([&]
+			{
+				register_metatable<ARGS>(ARGS::register_class(this));
+			} (), ...);
+		}
+
 		void close_state();
 
 	private:
@@ -62,9 +84,12 @@ namespace LT {
 
 		template<auto func, typename RETURN, typename... ARGS>
 		friend int create_caller(lua_State*);
+
+		template<typename T, auto func, typename R, typename... ARGS>
+		friend int method_caller(lua_State* state);
 	};
 
-	// Used by register_func's caller
+	// Used by create_caller
 	template<typename T>
 	void set_arg(LuaStack* stack, LuaState* state, T& t, int idx)
 	{
@@ -79,12 +104,25 @@ namespace LT {
 		}
 		else
 		{
-			if (!stack->check_type<T>(idx))
+			// Must be user data
+			if constexpr (std::is_pointer<T>::value)
 			{
-				throw std::runtime_error("Unexpected parameter type");
-			}
+				if (!stack->check_type<LuaUserData>(idx))
+				{
+					throw std::runtime_error("Unexpected parameter type");
+				}
 
-			t = *stack->get_from_stack<T>(idx);
+				t = stack->get_userdata_from_stack<std::remove_pointer_t<T>>(idx);
+			}
+			else
+			{
+				if (!stack->check_type<T>(idx))
+				{
+					throw std::runtime_error("Unexpected parameter type");
+				}
+
+				t = *stack->get_from_stack<T>(idx);
+			}
 		}
 	}
 
@@ -163,5 +201,54 @@ namespace LT {
 		m_Stack->pop_from_stack(1);
 
 		return std::move(luaFunc);
+	}
+
+	template<typename T, auto func, typename R, typename... ARGS>
+	int method_caller(lua_State* state)
+	{
+		auto lunarState = LuaState(state);
+		auto* stack = LuaStack::get_stack(state);
+		std::tuple<T*, ARGS...> args;
+		int arg_count = sizeof...(ARGS) + 1;
+
+		std::apply([&](auto&&... t) { int i = 0 - arg_count; (
+			(set_arg(stack, &lunarState, t, i++)), ...); }, args);
+
+		if constexpr (std::is_same<R, void>::value)
+		{
+			std::apply(func, args);
+			return 0;
+		}
+		else
+		{
+			stack->push_to_stack(std::apply(func, args));
+			return 1;
+		}
+	}
+	template<auto func, typename T, typename R, typename... ARGS>
+	lua_CFunction get_method_caller(R(T::*func_arg)(ARGS...))
+	{
+		return &method_caller<T, func, R, ARGS...>;
+	}
+
+	template<auto func>
+	inline LuaFunction LuaState::create_method()
+	{
+		m_Stack->push_function(get_method_caller<func>(func));
+		auto method = LuaFunction(m_Stack);
+		m_Stack->pop_from_stack(1);
+
+		return std::move(method);
+	}
+
+	template<typename T>
+	LuaUserData LuaState::create_userdata()
+	{
+		m_Stack->push_new_userdata(sizeof(T));
+		auto data = LuaUserData(m_Stack);
+		m_Stack->set_userdata_metatable<T>(-1);
+		m_Stack->pop_from_stack(1);
+
+		return std::move(data);
 	}
 }
