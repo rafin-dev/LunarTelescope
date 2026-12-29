@@ -81,6 +81,7 @@ namespace LT {
 		void set_global(const std::string& name, const T& value);
 
 		void push_new_table();
+		void push_function(lua_CFunction func);
 
 		// Associates the top of the stack with the given key
 		void insert_stack_object(std::intptr_t key);

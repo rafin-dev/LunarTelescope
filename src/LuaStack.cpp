@@ -142,6 +142,11 @@ namespace LT {
 		lua_newtable(m_State);
 	}
 
+	void LuaStack::push_function(lua_CFunction func)
+	{
+		lua_pushcfunction(m_State, func);
+	}
+
 	void LuaStack::insert_stack_object(std::intptr_t key)
 	{
 		if (m_DependObjStackPos.contains(key))

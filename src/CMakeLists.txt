@@ -15,7 +15,8 @@ target_sources(LunarTelescope
 		"LuaObjects/LuaObjects.h"
 		"LuaObjects/LuaTable.cpp"
 		"LuaObjects/LuaFunction.cpp"
- "LuaObjects/LuaUserData.cpp")
+		"LuaObjects/LuaUserData.cpp"
+)
 
 target_link_libraries(LunarTelescope PRIVATE Lua)
 set_property(TARGET LunarTelescope PROPERTY CXX_STANDARD 23)

@@ -44,6 +44,9 @@ namespace LT {
 		void set_global_variable(const std::string& name, const T& value);
 
 		[[nodiscard]] LuaTable new_table();
+		
+		template<auto func>
+		[[nodiscard]] LuaFunction create_function();
 
 		void close_state();
 
@@ -150,5 +153,15 @@ namespace LT {
 	void LuaState::set_global_variable(const std::string& name, const T& value)
 	{
 		m_Stack->set_global(name, value);
+	}
+
+	template<auto func>
+	LuaFunction LuaState::create_function()
+	{
+		m_Stack->push_function(get_caller<func>(func));
+		auto luaFunc = LuaFunction(m_Stack);
+		m_Stack->pop_from_stack(1);
+
+		return std::move(luaFunc);
 	}
 }
