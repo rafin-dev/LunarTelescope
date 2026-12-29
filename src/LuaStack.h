@@ -356,7 +356,7 @@ namespace LT {
 		{
 			if (value_is_list(key))
 			{
-				return;
+				return std::nullopt;
 			}
 		}
 
@@ -368,31 +368,6 @@ namespace LT {
 
 		lua_gettable(m_State, -2);
 		auto result = get_from_stack<V>(-1);
-		// Pop value and leave table
-		pop_from_stack(1);
-
-		return std::move(result);
-	}
-
-	template<LuaTypeOrValue K>
-	LuaValue LuaStack::get_table_field_as_value(const K& key)
-	{
-		if constexpr (std::is_same<K, LuaValue>::value)
-		{
-			if (value_is_list(key))
-			{
-				return;
-			}
-		}
-
-		if (!lua_istable(m_State, -1))
-		{
-			throw std::logic_error("Not a table");
-		}
-		push_to_stack(key);
-
-		lua_gettable(m_State, -2);
-		LuaValue result = get_value_from_stack(-1);
 		// Pop value and leave table
 		pop_from_stack(1);
 

@@ -22,8 +22,7 @@ public:
 	static LT::LuaUserData create(LT::LuaState* state) 
 	{ 
 		auto data = state->create_userdata<Greet>();
-		auto* ptr = data.get<Greet>();
-		new (ptr) Greet();
+		new (data.get<Greet>()) Greet();
 		return std::move(data);
 	}
 	~Greet()
@@ -53,6 +52,7 @@ int main()
 	{
 		LT::LuaState state;
 		state.register_classes<Greet>();
+		
 		state.register_func<testing>("testing");
 		state.register_func<testing2>("test2");
 		std::ignore = state.load_file("helloWorld.lua");

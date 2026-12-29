@@ -7,7 +7,6 @@ extern "C" {
 }
 
 #include <optional>
-#include <variant>
 #include <format>
 #include <iostream>
 
@@ -119,10 +118,9 @@ namespace LT {
 		template<typename T>
 		T* get()
 		{
-			T* value = nullptr;
 			push_to_stack();
 
-			value = m_Stack->get_userdata_from_stack<T>(-1);
+			T* value = m_Stack->get_userdata_from_stack<T>(-1);
 
 			m_Stack->pop_from_stack(1);
 			return value;
@@ -137,9 +135,9 @@ namespace LT {
 
 	struct LuaMetaTableData
 	{
-		LuaMetaTableData(const std::string& name, LuaFunction constructor, LuaFunction destructor,
+		LuaMetaTableData(std::string name, LuaFunction constructor, LuaFunction destructor,
 			std::unordered_map<std::string, LuaFunction> methods = {}) noexcept
-			: Name(name), Constructor(std::move(constructor)), Destructor(std::move(destructor)), Methods(std::move(methods))
+			: Name(std::move(name)), Constructor(std::move(constructor)), Destructor(std::move(destructor)), Methods(std::move(methods))
 		{
 		}
 		~LuaMetaTableData() noexcept = default;
@@ -161,8 +159,7 @@ namespace LT {
 	{
 		inline static uint32_t TypeMetaIndex = MetaIndexBase::s_CurrentIndex++;
 	};
-	constexpr const char* MetaIndexStr = "__LtMetaIndex";
-
+	constexpr auto MetaIndexStr = "__LtMetaIndex";
 
 	// This method need to be defined here to avoid circular dependencies problems
 	template<typename T>
@@ -267,16 +264,6 @@ namespace LT {
 		push_to_stack();
 		auto field = m_Stack->get_table_field<K, V>(key);
 		m_Stack->pop_from_stack(1);
-		return std::move(field);
-	}
-
-	template<LuaTypeOrValue K>
-	LuaValue LuaTable::get_field_as_value(const K& key)
-	{
-		push_to_stack();
-		LuaValue field = m_Stack->get_table_field_as_value(key);
-		m_Stack->pop_from_stack(1);
-
 		return std::move(field);
 	}
 
