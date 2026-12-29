@@ -17,9 +17,11 @@ extern "C" {
 
 namespace LT {
 
-	struct LuaNil {};
-	class LuaFunction;
 	class LuaTable;
+	class LuaFunction;
+	class LuaUserData;
+
+	struct LuaNil {};
 	class LuaValue;
 
 	using LuaValueList = std::vector<LuaValue>;
@@ -33,6 +35,7 @@ namespace LT {
 		std::is_same<T, std::string>::value ||
 		std::is_same<T, LuaTable>::value ||
 		std::is_same<T, LuaFunction>::value ||
+		std::is_same<T, LuaUserData>::value ||
 		std::is_same<T, LuaValueList>::value;
 
 	template<typename T>
@@ -303,7 +306,16 @@ namespace LT {
 			if (lua_isfunction(m_State, idx))
 			{
 				lua_pushvalue(m_State, idx);
-				result = LuaFunction(this);
+				result.emplace(LuaFunction(this));
+				pop_from_stack(1);
+			}
+		}
+		else if constexpr (std::is_same<T, LuaUserData>::value)
+		{
+			if (lua_isuserdata(m_State, idx))
+			{
+				lua_pushvalue(m_State, idx);
+				result.emplace(LuaUserData(this));
 				pop_from_stack(1);
 			}
 		}

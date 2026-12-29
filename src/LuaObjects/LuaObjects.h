@@ -101,6 +101,24 @@ namespace LT {
 		friend class LuaStack;
 	};
 
+	class LuaUserData : public LuaObject
+	{
+	public:
+		LuaUserData() = default;
+		LuaUserData(const LuaUserData& data) noexcept;
+		LuaUserData& operator=(const LuaUserData& data) noexcept;
+		~LuaUserData() noexcept override = default;
+
+		LuaUserData(LuaUserData&& data) noexcept;
+		LuaUserData& operator=(LuaUserData&& func) noexcept;
+
+	private:
+		LuaUserData(LuaStack* stack);
+
+		friend class LuaState;
+		friend class LuaStack;
+	};
+
 	template<LuaTypeOrValue K, LuaType V>
 	std::optional<V> LuaTable::get_field(const K& key)
 	{
@@ -143,4 +161,4 @@ namespace LT {
 	}
 }
 
-#include "LuaValue.h"
+#include <LuaValue.h>

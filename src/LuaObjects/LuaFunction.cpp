@@ -1,5 +1,4 @@
 #include "LuaObjects.h"
-#include "LuaValue.h"
 
 #include <iostream>
 
@@ -37,7 +36,6 @@ namespace LT {
 		catch (std::exception e)
 		{
 			std::cerr << e.what() << std::endl;
-			// Invalidate table for safety
 			m_Stack = nullptr;
 		}
 

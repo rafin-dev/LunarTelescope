@@ -1,5 +1,5 @@
 #include "LuaState.h"
-#include "LuaObjects.h"
+#include "LuaObjects/LuaObjects.h"
 
 extern "C" {
 #include <lua.h>

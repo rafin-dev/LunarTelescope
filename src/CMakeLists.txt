@@ -6,15 +6,16 @@ target_include_directories(LunarTelescope PUBLIC ./ ../${LT_LUA_DIR} ../../${LT_
 target_sources(LunarTelescope
 	PRIVATE
 		"LuaState.cpp"
-		"LuaTable.cpp"
 		"LuaStack.cpp"
 		"LunarTelescope.h"
 		"LuaState.h"
-		"LuaObjects.h"
 		"LuaStack.h"
 		"LuaValue.h"
-		"LuaFunction.cpp"
-)
+
+		"LuaObjects/LuaObjects.h"
+		"LuaObjects/LuaTable.cpp"
+		"LuaObjects/LuaFunction.cpp"
+ "LuaObjects/LuaUserData.cpp")
 
 target_link_libraries(LunarTelescope PRIVATE Lua)
 set_property(TARGET LunarTelescope PROPERTY CXX_STANDARD 23)
