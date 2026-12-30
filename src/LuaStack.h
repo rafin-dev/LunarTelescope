@@ -168,7 +168,7 @@ namespace LT {
 		if (!check_type<LuaFunction>(-1))
 		{
 			pop_from_stack(1);
-			return std::format("{} is not a function", name);
+			return std::unexpected(std::format("{} is not a function", name));
 		}
 		
 		return std::move(call_top_of_stack<R>(args...));
@@ -197,13 +197,18 @@ namespace LT {
 
 		if (lua_pcall(m_State, sizeof...(ARGS), 1, 0) != LUA_OK)
 		{
-			return get_from_stack<std::string>(-1).value();
+			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
 
 		auto result = get_from_stack<R>(-1);
 		pop_from_stack(1);
 
-		return std::move(result);
+		if (!result)
+		{
+			return std::unexpected("Incorrect type for value");
+		}
+
+		return std::move(result.value());
 	}
 
 	template<LuaTypeOrValue ...ARGS>

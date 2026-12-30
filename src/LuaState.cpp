@@ -69,8 +69,10 @@ namespace LT {
 	LuaTable LuaState::new_table()
 	{
 		m_Stack->push_new_table();
+		auto table = LuaTable(m_Stack);
+		m_Stack->pop_from_stack(1);
 
-		return std::move(LuaTable(m_Stack));
+		return std::move(table);
 	}
 
 	void LuaState::close_state()
@@ -87,6 +89,7 @@ namespace LT {
 		{
 			if (!m_Stack->can_safely_close())
 			{
+				auto type = lua_type(m_State, -1);
 				error = std::logic_error(std::format("Closing with {} objects alive and {} leak(s) in lua stack",
 					m_Stack->get_dependant_count(),
 					m_Stack->get_count_over_clean()));
