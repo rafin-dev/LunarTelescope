@@ -80,41 +80,41 @@ namespace LT {
 		return stack;
 	}
 
-	[[nodiscard]] LuaValue LuaStack::load_file(const std::filesystem::path& file)
+	[[nodiscard]] LuaReturn<LuaValue> LuaStack::load_file(const std::filesystem::path& file)
 	{
 		int beforeCount = get_count_over_clean();
 
 		if (luaL_loadfile(m_State, file.string().c_str()) != LUA_OK)
 		{
-			throw std::runtime_error(*get_from_stack<std::string>(-1));
+			return get_from_stack<std::string>(-1).value();
 		}
 
 		return std::move(call_top_of_stack_with_value({}));
 	}
 
-	[[nodiscard]] LuaValue LuaStack::do_string(const std::string& code)
+	[[nodiscard]] LuaReturn<LuaValue> LuaStack::do_string(const std::string& code)
 	{
 		if (luaL_loadstring(m_State, code.c_str()))
 		{
-			throw std::runtime_error(*get_from_stack<std::string>(-1));
+			return get_from_stack<std::string>(-1).value();
 		}
 
 		return std::move(call_top_of_stack_with_value({}));
 	}
 
-	LuaValue LuaStack::call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args)
+	LuaReturn<LuaValue> LuaStack::call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args)
 	{
 		lua_getglobal(m_State, name.c_str());
 		if (!check_type<LuaFunction>(-1))
 		{
 			pop_from_stack(1);
-			throw std::logic_error(std::format("{} is not a function", name));
+			return std::format("{} is not a function", name);
 		}
 
 		return std::move(call_top_of_stack_with_value(std::move(args)));
 	}
 
-	LuaValue LuaStack::call_top_of_stack_with_value(std::initializer_list<LuaValue> args)
+	LuaReturn<LuaValue> LuaStack::call_top_of_stack_with_value(std::initializer_list<LuaValue> args)
 	{
 		// Account for the function in the stack
 		int beforeCount = get_count_over_clean() - 1;
@@ -127,7 +127,7 @@ namespace LT {
 
 		if (lua_pcall(m_State, args.size(), LUA_MULTRET, 0) != LUA_OK)
 		{
-			throw std::logic_error(get_from_stack<std::string>(-1).value());
+			return get_from_stack<std::string>(-1).value();
 		}
 
 		uint32_t retCount = get_count_over_clean() - beforeCount;
@@ -279,7 +279,7 @@ namespace LT {
 		}
 	}
 
-	LuaValue LuaStack::get_value_from_stack(int32_t idx)
+	LuaValue LuaStack::get_value_from_stack(int32_t idx) noexcept
 	{
 		check_idx(idx);
 

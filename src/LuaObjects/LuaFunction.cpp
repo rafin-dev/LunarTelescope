@@ -51,12 +51,12 @@ namespace LT {
 		return *this;
 	}
 
-	LuaValue LuaFunction::call_with_value(std::initializer_list<LuaValue> args)
+	LuaReturn<LuaValue> LuaFunction::call_with_value(std::initializer_list<LuaValue> args)
 	{
 		return std::move((*this)());
 	}
 
-	LuaValue LuaFunction::operator()(std::initializer_list<LuaValue> args) const
+	LuaReturn<LuaValue> LuaFunction::operator()(std::initializer_list<LuaValue> args) const
 	{
 		push_to_stack();
 

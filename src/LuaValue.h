@@ -95,7 +95,7 @@ namespace LT {
 	};
 
 	template<LuaTypeOrValue K>
-	LuaValue LuaStack::get_table_field_as_value(const K& key)
+	LuaValue LuaStack::get_table_field_as_value(const K& key) noexcept
 	{
 		if constexpr (std::is_same_v<K, LuaValue>)
 		{
@@ -107,7 +107,7 @@ namespace LT {
 
 		if (!lua_istable(m_State, -1))
 		{
-			throw std::logic_error("Not a table");
+			return LuaNil();
 		}
 		push_to_stack(key);
 

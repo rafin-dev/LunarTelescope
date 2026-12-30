@@ -88,14 +88,14 @@ namespace LT {
 		LuaFunction& operator=(LuaFunction&& func) noexcept;
 
 		template<typename R, typename... ARGS>
-		[[nodiscard]] std::optional<R> call(const ARGS&... args) const;
+		[[nodiscard]] LuaReturn<R> call(const ARGS&... args) const;
 
 		template<typename... ARGS>
 		void call_no_ret(const ARGS&... args);
 
-		LuaValue call_with_value(std::initializer_list<LuaValue> args = {});
+		[[nodiscard]] LuaReturn<LuaValue> call_with_value(std::initializer_list<LuaValue> args = {});
 
-		[[nodiscard]] LuaValue operator()(std::initializer_list<LuaValue> args = {}) const;
+		[[nodiscard]] LuaReturn<LuaValue> operator()(std::initializer_list<LuaValue> args = {}) const;
 
 	private:
 		LuaFunction(LuaStack* stack);
@@ -237,7 +237,7 @@ namespace LT {
 
 
 	template<typename T>
-	T* LuaStack::get_userdata_from_stack(int32_t idx)
+	T* LuaStack::get_userdata_from_stack(int32_t idx) noexcept
 	{
 		if (!check_type<LuaUserData>(idx))
 		{
@@ -277,7 +277,7 @@ namespace LT {
 	}
 
 	template<typename R, typename ...ARGS>
-	std::optional<R> LuaFunction::call(const ARGS & ...args) const
+	LuaReturn<R> LuaFunction::call(const ARGS & ...args) const
 	{
 		push_to_stack();
 		return std::move(m_Stack->call_func(args...));

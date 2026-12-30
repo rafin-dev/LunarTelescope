@@ -25,18 +25,18 @@ namespace LT {
 		LuaState(const LuaState& state) = delete;
 		LuaState& operator=(const LuaState& state) = delete;
 
-		[[nodiscard]] LuaValue load_file(const std::filesystem::path& file);
-		[[nodiscard]] LuaValue do_string(const std::string& code);
+		[[nodiscard]] LuaReturn<LuaValue> load_file(const std::filesystem::path& file) noexcept;
+		[[nodiscard]] LuaReturn<LuaValue> do_string(const std::string& code) noexcept;
 
 		template<auto func>
 		void register_func(const std::string& name) noexcept;
 
 		template<LuaType R, LuaType... ARGS>
-		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
+		[[nodiscard]] LuaReturn<R> call_func(const std::string& name, const ARGS&... args) noexcept;
 		template<LuaType... ARGS>
-		void call_func_no_ret(const std::string& name, const ARGS&... args);
+		void call_func_no_ret(const std::string& name, const ARGS&... args) noexcept;
 
-		[[nodiscard]] LuaValue call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args = {});
+		[[nodiscard]] LuaReturn<LuaValue> call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args = {}) noexcept;
 
 		template<LuaType T>
 		[[nodiscard]] std::optional<T> get_global_variable(const std::string& name) noexcept;
@@ -161,13 +161,13 @@ namespace LT {
 	}
 
 	template<LuaType R, LuaType ...ARGS>
-	std::optional<R> LuaState::call_func(const std::string& name, const ARGS&... args)
+	LuaReturn<R> LuaState::call_func(const std::string& name, const ARGS&... args) noexcept
 	{
 		return std::move(m_Stack->call_func<R>(name, args...));
 	}
 
 	template<LuaType ...ARGS>
-	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args)
+	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args) noexcept
 	{
 		m_Stack->call_func_no_ret(name, args...);
 	}
