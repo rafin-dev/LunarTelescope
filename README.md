@@ -61,7 +61,7 @@ int greet(std::string name)
 // Functions may have LT::LuaState* as their last parameter
 void access_the_state(LT::LuaState* state)
 {
-    state->do_string("Called from a C++ func");
+    state->do_string("print(Called from a C++ func)");
 }
 
 int main()
