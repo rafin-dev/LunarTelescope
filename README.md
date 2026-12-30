@@ -163,8 +163,8 @@ public:
     int get_age() { return m_Age; }
     void set_age(int age) { m_Age = age; }
 
-    // Required static method to call constrcutor on object
-    static LT::LuaUserdata create(std::string name, int age, LT::LuaState* state)
+    // static method/function to create object
+    static LT::LuaUserdata create_person(std::string name, int age, LT::LuaState* state)
     {
         auto data = state->create_userdata<Person>();
         new (data.get<Person>()) Person(name, age);
@@ -177,7 +177,6 @@ public:
     static LT::LuaMetaTableData register_class(LT::LuaState* state)
     {
         return LT::LuaMetaTableData("Person",
-            state->create_function<Person::create_person>(),
             state->create_method<&Person::destroy>(),
             {
             { "__tostring", state->create_method<&Person::to_string>() },
@@ -199,13 +198,14 @@ int main()
 {
     LT::LuaState state;
 	state.register_classes<Person>();
+	state.register_func<Person::create_person>("create_person");
 
 	std::ignore = state.load_file("classInLua.lua");
 }
 ```
 ```lua
 -- main.lua
-local obj = Person.new("You", 99)
+local obj = create_person("You", 99)
 
 print(obj)
 

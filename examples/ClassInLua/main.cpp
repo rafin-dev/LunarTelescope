@@ -30,7 +30,6 @@ public:
 	static LT::LuaMetaTableData register_class(LT::LuaState* state)
 	{
 		return LT::LuaMetaTableData("Person",
-			state->create_function<Person::create_person>(),
 			state->create_method<&Person::destroy>(),
 			{
 			{ "__tostring", state->create_method<&Person::to_string>() },
@@ -52,6 +51,7 @@ int main()
 {
 	LT::LuaState state;
 	state.register_classes<Person>();
+	state.register_func<Person::create_person>("create_person");
 
 	auto result = state.load_file("classInLua.lua");
 

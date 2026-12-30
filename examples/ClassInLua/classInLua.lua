@@ -1,4 +1,4 @@
-local obj = Person.new("Rafael", 99)
+local obj = create_person("Rafael", 99)
 
 print(obj)
 

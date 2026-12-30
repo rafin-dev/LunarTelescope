@@ -135,15 +135,14 @@ namespace LT {
 
 	struct LuaMetaTableData
 	{
-		LuaMetaTableData(std::string name, LuaFunction constructor, LuaFunction destructor,
+		LuaMetaTableData(std::string name, LuaFunction destructor,
 			std::unordered_map<std::string, LuaFunction> methods = {}) noexcept
-			: Name(std::move(name)), Constructor(std::move(constructor)), Destructor(std::move(destructor)), Methods(std::move(methods))
+			: Name(std::move(name)), Destructor(std::move(destructor)), Methods(std::move(methods))
 		{
 		}
 		~LuaMetaTableData() noexcept = default;
 
 		std::string Name;
-		LuaFunction Constructor;
 		LuaFunction Destructor;
 		std::unordered_map<std::string, LuaFunction> Methods;
 	};
@@ -166,10 +165,6 @@ namespace LT {
 	void LuaStack::register_metatable(const LuaMetaTableData& table)
 	{
 		// TODO: add compile option to disable checks
-		if (!table.Constructor.is_valid())
-		{
-			throw std::logic_error(std::format("Invalid constructor for metatable {}", table.Name));
-		}
 		if (!table.Destructor.is_valid())
 		{
 			throw std::logic_error(std::format("Invalid destructor for metatable {}", table.Name));
@@ -195,11 +190,6 @@ namespace LT {
 		lua_pushinteger(m_State, MetaIndex<T>::TypeMetaIndex);
 		lua_settable(m_State, -3);
 
-		// metatable.new = constructor
-		lua_pushstring(m_State, "new");
-		table.Constructor.push_to_stack();
-		lua_settable(m_State, -3);
-
 		// metatable.__gc = destructor
 		// Is called when the garbage collector collects the user data
 		lua_pushstring(m_State, "__gc");
@@ -214,7 +204,7 @@ namespace LT {
 			lua_settable(m_State, -3);
 		}
 
-		lua_setglobal(m_State, table.Name.c_str());
+		pop_from_stack(1);
 	}
 
 	template<typename T>
