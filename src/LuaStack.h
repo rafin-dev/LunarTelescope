@@ -81,6 +81,7 @@ namespace LT {
 		[[nodiscard]] LuaReturn<LuaValue> call_top_of_stack_with_value(std::initializer_list<LuaValue> args);
 
 		void push_from_global(const std::string& name);
+		void push_registry_table();
 		
 		template<LuaType T>
 		void set_global(const std::string& name, const T& value);

@@ -24,4 +24,7 @@ int main()
 	
 	std::ignore = func({ createdTable.get_field_as_value<std::string>("name") });
 	std::ignore = func({ createdTable.get_field_as_value<int>(1) });
+
+	// The registry is used as a LuaTable Object
+	LT::LuaTable regsitry = state.get_registry();
 }

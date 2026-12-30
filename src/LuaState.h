@@ -41,6 +41,8 @@ namespace LT {
 		template<LuaType T>
 		[[nodiscard]] std::optional<T> get_global_variable(const std::string& name) noexcept;
 
+		[[nodiscard]] LuaTable get_registry() noexcept;
+
 		template<LuaType T>
 		void set_global_variable(const std::string& name, const T& value);
 

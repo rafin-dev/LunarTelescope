@@ -158,6 +158,11 @@ namespace LT {
 		lua_getglobal(m_State, name.c_str());
 	}
 
+	void LuaStack::push_registry_table()
+	{
+		lua_pushvalue(m_State, LUA_REGISTRYINDEX);
+	}
+
 	void LuaStack::push_new_table()
 	{
 		lua_newtable(m_State);

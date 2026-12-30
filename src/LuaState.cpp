@@ -66,6 +66,15 @@ namespace LT {
 		return std::move(m_Stack->call_func_with_value(name, args));
 	}
 
+	LuaTable LuaState::get_registry() noexcept
+	{
+		m_Stack->push_registry_table();
+		auto registry = LuaTable(m_Stack);
+		m_Stack->pop_from_stack(1);
+
+		return std::move(registry);
+	}
+
 	LuaTable LuaState::new_table()
 	{
 		m_Stack->push_new_table();

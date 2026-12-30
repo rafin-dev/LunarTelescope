@@ -54,6 +54,7 @@ int main()
 	state.register_classes<Person>();
 
 	auto result = state.load_file("classInLua.lua");
+
 	if (!result.has_value()) // I.E. has error
 	{
 		std::cerr << result.error() << std::endl;
