@@ -86,7 +86,7 @@ namespace LT {
 
 		if (luaL_loadfile(m_State, file.string().c_str()) != LUA_OK)
 		{
-			return get_from_stack<std::string>(-1).value();
+			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
 
 		return std::move(call_top_of_stack_with_value({}));
@@ -124,10 +124,9 @@ namespace LT {
 			push_value_to_stack(arg);
 		}
 
-
 		if (lua_pcall(m_State, args.size(), LUA_MULTRET, 0) != LUA_OK)
 		{
-			return get_from_stack<std::string>(-1).value();
+			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
 
 		uint32_t retCount = get_count_over_clean() - beforeCount;

@@ -50,7 +50,7 @@ namespace LT {
 	{
 		if (!std::filesystem::exists(file))
 		{
-			return std::format("File {} does not exist!", file.string());
+			return std::unexpected(std::format("File {} does not exist!", file.string()));
 		}
 
 		return std::move(m_Stack->load_file(file));

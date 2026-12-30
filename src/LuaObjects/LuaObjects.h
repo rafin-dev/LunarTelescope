@@ -248,7 +248,7 @@ namespace LT {
 		lua_pushstring(m_State, MetaIndexStr);
 		lua_gettable(m_State, -2);
 
-		int32_t metaIndex = *get_from_stack<int32_t>(idx);
+		int32_t metaIndex = get_from_stack<int32_t>(-1).value();
 		pop_from_stack(2); 
 
 		if (metaIndex == MetaIndex<T>::TypeMetaIndex)

@@ -95,11 +95,6 @@ namespace LT {
 	{
 		if constexpr (std::is_same<T, LuaState*>::value)
 		{
-			if (idx != -1)
-			{
-				throw std::logic_error("LuaState* can only be the last parameter");
-			}
-
 			t = state;
 		}
 		else
@@ -132,7 +127,11 @@ namespace LT {
 		auto lunarState = LuaState(state);
 		auto* stack = LuaStack::get_stack(state);
 		std::tuple<ARGS...> args;
-		int arg_count = sizeof...(ARGS);
+		int arg_count = 0;
+		([&]
+		{
+			if (!std::is_same_v<ARGS, LuaState*>) { arg_count++; }
+		} (), ...);
 
 		std::apply([&](auto&&... t) { int i = 0 - arg_count; (
 			(set_arg(stack, &lunarState, t, i++)), ...); }, args);
