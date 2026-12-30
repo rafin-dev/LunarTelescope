@@ -121,7 +121,7 @@ namespace LT {
 		template<LuaTypeOrValue K, LuaTypeOrValue V>
 		void set_table_field(const K& key, const V& value);
 
-		void register_func(const std::string& name, lua_CFunction func);
+		void register_func(const std::string& name, lua_CFunction func) noexcept;
 
 		template<typename T>
 		void register_metatable(const LuaMetaTableData& table);

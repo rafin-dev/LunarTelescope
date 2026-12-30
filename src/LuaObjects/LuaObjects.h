@@ -148,7 +148,7 @@ namespace LT {
 		std::unordered_map<std::string, LuaFunction> Methods;
 	};
 
-	// Create unique ids for each T in runtime
+	// Create unique ids for each T at runtime
 	struct MetaIndexBase
 	{
 	protected:
@@ -161,7 +161,7 @@ namespace LT {
 	};
 	constexpr auto MetaIndexStr = "__LtMetaIndex";
 
-	// This method need to be defined here to avoid circular dependencies problems
+	// This method needs to be defined here to avoid circular dependencie problems
 	template<typename T>
 	void LuaStack::register_metatable(const LuaMetaTableData& table)
 	{
@@ -200,7 +200,7 @@ namespace LT {
 		table.Constructor.push_to_stack();
 		lua_settable(m_State, -3);
 
-		// metatable.__gc = constructor
+		// metatable.__gc = destructor
 		// Is called when the garbage collector collects the user data
 		lua_pushstring(m_State, "__gc");
 		table.Destructor.push_to_stack();
@@ -208,6 +208,7 @@ namespace LT {
 
 		for (auto& ite : table.Methods)
 		{
+			// metatable.method = method
 			lua_pushstring(m_State, ite.first.c_str());
 			ite.second.push_to_stack();
 			lua_settable(m_State, -3);

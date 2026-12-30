@@ -124,9 +124,10 @@ namespace LT {
 			push_value_to_stack(arg);
 		}
 
+
 		if (lua_pcall(m_State, args.size(), LUA_MULTRET, 0) != LUA_OK)
 		{
-			throw std::runtime_error(*get_from_stack<std::string>(-1));
+			throw std::logic_error(get_from_stack<std::string>(-1).value());
 		}
 
 		uint32_t retCount = get_count_over_clean() - beforeCount;
@@ -329,7 +330,7 @@ namespace LT {
 		lua_pop(m_State, get_count_over_clean());
 	}
 
-	void LuaStack::register_func(const std::string& name, lua_CFunction func)
+	void LuaStack::register_func(const std::string& name, lua_CFunction func) noexcept
 	{
 		lua_pushcfunction(m_State, func);
 		lua_setglobal(m_State, name.c_str());

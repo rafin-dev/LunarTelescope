@@ -29,7 +29,7 @@ namespace LT {
 		[[nodiscard]] LuaValue do_string(const std::string& code);
 
 		template<auto func>
-		void register_func(const std::string& name);
+		void register_func(const std::string& name) noexcept;
 
 		template<LuaType R, LuaType... ARGS>
 		[[nodiscard]] std::optional<R> call_func(const std::string& name, const ARGS&... args);
@@ -155,7 +155,7 @@ namespace LT {
 	}
 
 	template<auto func>
-	void LuaState::register_func(const std::string& name)
+	void LuaState::register_func(const std::string& name) noexcept
 	{
 		m_Stack->register_func(name, get_caller<func>(func));
 	}
