@@ -21,6 +21,9 @@ namespace LT {
 	template<typename T>
 	using LuaReturn = std::expected<T, std::string>;
 
+	// Forward declarations are necessary due to circular nature of the architecure
+	// LuaValue may hold a LuaTable/LuaFunction etc...
+	// But LuaTable/LuaFunction have methods that take and/or return a LuaValue
 	class LuaTable;
 	class LuaFunction;
 	class LuaUserData;
@@ -29,6 +32,7 @@ namespace LT {
 	class LuaValue;
 	struct LuaMetaTableData;
 
+	// Only used by the library to represent multiple values returned by a function
 	using LuaValueList = std::vector<LuaValue>;
 
 	template<typename T>
@@ -56,6 +60,7 @@ namespace LT {
 
 		[[nodiscard]] bool can_safely_close() const noexcept { return m_DependantObjectsCount == 0 && get_count_over_clean() == 0; }
 		[[nodiscard]] int32_t get_dependant_count() const noexcept { return m_DependantObjectsCount; }
+		// Returns the number of stack items that are not LuaObject "anchors"
 		[[nodiscard]] inline int get_count_over_clean() const noexcept { return lua_gettop(m_State) - m_DependObjStackPos.size(); }
 
 		void new_state_ref() noexcept { m_DependantObjectsCount += 1; }
@@ -115,14 +120,15 @@ namespace LT {
 		[[nodiscard]] std::optional<T> get_from_stack(int32_t idx) noexcept;
 		[[nodiscard]] LuaValue get_value_from_stack(int32_t idx) noexcept;
 
+		// Returns nullptr if the type does not match, or idx is not a UserData
 		template<typename T>
 		T* get_userdata_from_stack(int32_t idx) noexcept;
 
+		// All 3 assume the table is the previous item in the stack
 		template<LuaTypeOrValue K, LuaType V>
 		[[nodiscard]] std::optional<V> get_table_field(const K& key) noexcept;
 		template<LuaTypeOrValue K>
 		[[nodiscard]] LuaValue get_table_field_as_value(const K& key) noexcept;
-
 		template<LuaTypeOrValue K, LuaTypeOrValue V>
 		void set_table_field(const K& key, const V& value);
 
@@ -135,14 +141,19 @@ namespace LT {
 		[[nodiscard]] bool check_type(int32_t idx) const noexcept;
 
 	private:
+		// Overwriting the 'STACK_REGISTRY_KEY' in the stack will lead to eralier than expected destruction
+		// Of the LuaStack object, the recomended way to use the registry is to create a table in the registry, 
+		// Inside a field named after your program, and only use it, specially if unstrusted lua code may influence
+		// The keys used
 		static constexpr auto STACK_REGISTRY_KEY   = "LUA_STACK_REGISTRY_ENTRY";
 		static constexpr auto STACK_METATABLE_NAME = "LUA_STACK_METATABLE";
 
 		LuaStack(lua_State* state);
 
+		// Throws if something is trying to access invalid stack positions
+		// Should only happen if there's an error in LunarTelescope
 		inline void check_idx(int32_t idx) const
 		{
-			// Trying to directly use the stack object values
 			if (idx > get_count_over_clean())
 			{
 				throw std::invalid_argument(std::format("{} is out of usable stack bounds", idx));
@@ -157,6 +168,7 @@ namespace LT {
 		// Used by living LuaTables, LuaFunctions, etc... to keep track of their lua objects on the stack
 		std::unordered_map<intptr_t, int> m_DependObjStackPos;
 
+		// Associates the index given by MetaIndex<T> with the name of the metatable
 		std::unordered_map<uint32_t, std::string> m_Metatables;
 	};
 

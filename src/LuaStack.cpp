@@ -13,6 +13,9 @@ extern "C" {
 
 namespace LT {
 
+	// Function to call the LuaStack destructor, to be called by Lua itself
+	// Since calling the destructor before closing the lua_State will make LuaObjects use an invalid LuaStack*
+	// And it cannot be called after closing the state since Lua will have freed the memory the LuaStack lived in
 	static int destroy_stack(lua_State* state)
 	{
 		LuaStack* stack = LuaStack::get_stack(state);
@@ -82,8 +85,6 @@ namespace LT {
 
 	[[nodiscard]] LuaReturn<LuaValue> LuaStack::load_file(const std::filesystem::path& file)
 	{
-		int beforeCount = get_count_over_clean();
-
 		if (luaL_loadfile(m_State, file.string().c_str()) != LUA_OK)
 		{
 			return std::unexpected(get_from_stack<std::string>(-1).value());
@@ -116,7 +117,8 @@ namespace LT {
 
 	LuaReturn<LuaValue> LuaStack::call_top_of_stack_with_value(std::initializer_list<LuaValue> args)
 	{
-		// Account for the function in the stack
+		// Compares the before and after of the stack to count the number of values returned
+		// -1 to account for the function alredy pushed into the stack
 		int beforeCount = get_count_over_clean() - 1;
 
 		for (auto& arg : args)

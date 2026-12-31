@@ -12,7 +12,7 @@ extern "C" {
 
 namespace LT {
 
-	// All LuaObject classes are cleared here to avoid problems with circular dependencie with LuaValue
+	// All LuaObject classes are declared here to avoid problems with circular dependencies with LuaValue
 
 	class LuaValue;
 
@@ -161,9 +161,10 @@ namespace LT {
 	{
 		inline static uint32_t TypeMetaIndex = MetaIndexBase::s_CurrentIndex++;
 	};
+	// Index used in metatable to store T's MetaIndex, allowing for faster UserData type checking
 	constexpr auto MetaIndexStr = "__LtMetaIndex";
 
-	// This method needs to be defined here to avoid circular dependencie problems
+	// This LuaStack method needs to be defined here to avoid circular dependencie problems
 	template<typename T>
 	void LuaStack::register_metatable(const LuaMetaTableData& table)
 	{
@@ -210,6 +211,7 @@ namespace LT {
 		pop_from_stack(1);
 	}
 
+	// This LuaStack method needs to be defined here to avoid circular dependencie problems
 	template<typename T>
 	void LuaStack::set_userdata_metatable(int32_t idx)
 	{
@@ -228,7 +230,7 @@ namespace LT {
 		lua_setmetatable(m_State, idx - 1);
 	}
 
-
+	// This LuaStack method needs to be defined here to avoid circular dependencie problems
 	template<typename T>
 	T* LuaStack::get_userdata_from_stack(int32_t idx) noexcept
 	{
