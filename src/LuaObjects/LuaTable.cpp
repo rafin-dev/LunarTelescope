@@ -11,7 +11,7 @@ namespace LT {
 		m_Stack = table.m_Stack;
 		table.push_to_stack();
 
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 	}
 
@@ -20,8 +20,9 @@ namespace LT {
 		this->~LuaTable();
 
 		m_Stack = table.m_Stack;
+
 		table.push_to_stack();
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 
 		return *this;
@@ -30,18 +31,10 @@ namespace LT {
 	LuaTable::LuaTable(LuaTable&& table) noexcept
 	{
 		m_Stack = table.m_Stack;
-		try
-		{
-			m_Stack->move_stack_object(table.get_id(), get_id());
-		}
-		catch (std::exception e)
-		{
-			std::cerr << e.what() << std::endl;
-			// Invalidate table for safety
-			m_Stack = nullptr;
-		}
+		m_RefKey = table.m_RefKey;
 
 		table.m_Stack = nullptr;
+		table.m_RefKey = LUA_NOREF;
 	}
 	
 	LuaTable& LuaTable::operator=(LuaTable&& table) noexcept
@@ -61,7 +54,7 @@ namespace LT {
 			throw std::logic_error("Top of stack is not a Table");
 		}
 
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 	}
 
 }

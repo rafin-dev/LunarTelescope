@@ -9,7 +9,7 @@ namespace LT {
 		m_Stack = func.m_Stack;
 
 		func.push_to_stack();
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 	}
 
@@ -20,7 +20,7 @@ namespace LT {
 		m_Stack = func.m_Stack;
 
 		func.push_to_stack();
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 
 		return *this;
@@ -29,16 +29,9 @@ namespace LT {
 	LuaFunction::LuaFunction(LuaFunction&& func) noexcept
 	{
 		m_Stack = func.m_Stack;
-		try
-		{
-			m_Stack->move_stack_object(func.get_id(), get_id());
-		}
-		catch (std::exception e)
-		{
-			std::cerr << e.what() << std::endl;
-			m_Stack = nullptr;
-		}
+		m_RefKey = func.m_RefKey;
 
+		func.m_RefKey = LUA_NOREF;
 		func.m_Stack = nullptr;
 	}
 
@@ -71,7 +64,7 @@ namespace LT {
 			throw std::logic_error("Top of the stack is not a function");
 		}
 
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 	}
 
 }

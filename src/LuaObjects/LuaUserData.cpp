@@ -9,7 +9,7 @@ namespace LT {
 		m_Stack = data.m_Stack;
 		
 		data.push_to_stack();
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 	}
 
@@ -18,7 +18,7 @@ namespace LT {
 		this->~LuaUserData();
 
 		data.push_to_stack();
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 		m_Stack->pop_from_stack(1);
 
 		return *this;
@@ -27,17 +27,10 @@ namespace LT {
 	LuaUserData::LuaUserData(LuaUserData&& data) noexcept
 	{
 		m_Stack = data.m_Stack;
-		try
-		{
-			m_Stack->move_stack_object(data.get_id(), get_id());
-		}
-		catch (std::exception e)
-		{
-			std::cerr << e.what() << std::endl;
-			m_Stack = nullptr;
-		}
+		m_RefKey = data.m_RefKey;
 
 		data.m_Stack = nullptr;
+		data.m_RefKey = LUA_NOREF;
 	}
 
 	LuaUserData& LuaUserData::operator=(LuaUserData&& data) noexcept
@@ -57,7 +50,7 @@ namespace LT {
 			throw std::logic_error("Top of the stack is not a userdata");
 		}
 
-		m_Stack->insert_stack_object(get_id());
+		m_RefKey = m_Stack->insert_stack_object();
 	}
 
 }

@@ -29,7 +29,7 @@ namespace LT {
 
 			try
 			{
-				m_Stack->remove_stack_object(get_id());
+				m_Stack->remove_stack_object(m_RefKey);
 			}
 			catch (const std::exception& e)
 			{
@@ -38,15 +38,13 @@ namespace LT {
 			m_Stack = nullptr;
 		}
 
-		// LuaStack keeps track of which C++ objects owns what reference with ptrs as identifiers
-		[[nodiscard]] inline std::intptr_t get_id() const noexcept { return std::intptr_t(this); }
-
 		[[nodiscard]] inline bool is_valid() const noexcept { return m_Stack != nullptr; }
 
 	protected:
 		LuaStack* m_Stack = nullptr;
+		int32_t m_RefKey = LUA_NOREF;
 
-		inline void push_to_stack() const { m_Stack->push_stack_obj(get_id()); }
+		inline void push_to_stack() const { m_Stack->push_stack_obj(m_RefKey); }
 	};
 
 	class LuaTable : public LuaObject

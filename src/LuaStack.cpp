@@ -180,52 +180,29 @@ namespace LT {
 		lua_newuserdata(m_State, size);
 	}
 
-	void LuaStack::insert_stack_object(intptr_t key)
+	int32_t LuaStack::insert_stack_object()
 	{
-		if (m_DependObjStackPos.contains(key))
-		{
-			throw std::logic_error("Stack object has alredy been registered");
-		}
-
 		lua_gettop(m_State);
 		// luaL_ref pops the value, but this function should leave it in the same state
 		// So we create a copy
 		lua_pushvalue(m_State, -1);
-		m_DependObjStackPos.insert(std::pair(key, luaL_ref(m_State, LUA_REGISTRYINDEX)));
+		int32_t key = luaL_ref(m_State, LUA_REGISTRYINDEX);
 		lua_gettop(m_State);
 
 		m_DependantObjectsCount += 1;
+		return key;
 	}
 
-	void LuaStack::remove_stack_object(intptr_t key)
+	void LuaStack::remove_stack_object(int32_t key)
 	{
-		auto ite = m_DependObjStackPos.find(key);
-		if (ite == m_DependObjStackPos.end())
-		{
-			throw std::logic_error("Stack object has not been registered");
-		}
-
-		luaL_unref(m_State, LUA_REGISTRYINDEX, ite->second);
+		luaL_unref(m_State, LUA_REGISTRYINDEX, key);
 
 		m_DependantObjectsCount -= 1;
 	}
 
-	void LuaStack::move_stack_object(intptr_t oldKey, intptr_t newKey)
+	void LuaStack::push_stack_obj(int32_t obj)
 	{
-		auto ext = m_DependObjStackPos.extract(oldKey);
-		ext.key() = newKey;
-		m_DependObjStackPos.insert(std::move(ext));
-	}
-
-	void LuaStack::push_stack_obj(intptr_t obj)
-	{
-		auto ite = m_DependObjStackPos.find(obj);
-		if (ite == m_DependObjStackPos.end())
-		{
-			throw std::logic_error("Stack object has not been registered");
-		}
-		
-		lua_rawgeti(m_State, LUA_REGISTRYINDEX, ite->second);
+		lua_rawgeti(m_State, LUA_REGISTRYINDEX, obj);
 	}
 
 	void LuaStack::push_value_to_stack(const LuaValue& value)

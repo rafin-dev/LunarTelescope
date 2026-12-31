@@ -96,14 +96,12 @@ namespace LT {
 		template<typename T>
 		void set_userdata_metatable(int32_t idx);
 
-		// Associates the top of the stack with the given key
-		void insert_stack_object(intptr_t key);
+		// Creates ref for the top of stack
+		int32_t insert_stack_object();
 		// Removes given key and adjust necessary indexes
-		void remove_stack_object(intptr_t key);
-		// Changes ownership of stack index
-		void move_stack_object(intptr_t oldKey, intptr_t newKey);
+		void remove_stack_object(int32_t key);
 
-		void push_stack_obj(intptr_t obj);
+		void push_stack_obj(int32_t obj);
 
 		template<LuaTypeOrValue T>
 		void push_to_stack(const T& value);
@@ -265,7 +263,7 @@ namespace LT {
 		{
 			if (value.m_Stack == this)
 			{
-				push_stack_obj(value.get_id());
+				value.push_to_stack();
 			}
 			else if (true) // TODO: check that it's from a related thread
 			{
@@ -281,11 +279,11 @@ namespace LT {
 		}
 		else if constexpr (std::is_same<T, LuaFunction>::value)
 		{
-			push_stack_obj(value.get_id());
+			value.push_to_stack();
 		}
 		else if constexpr (std::is_same<T, LuaUserData>::value)
 		{
-			push_stack_obj(value.get_id());
+			value.push_to_stack();
 		}
 		else
 		{
