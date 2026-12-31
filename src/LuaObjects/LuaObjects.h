@@ -16,7 +16,7 @@ namespace LT {
 
 	class LuaValue;
 
-	// Represents a reference to a lua object (table, func, etc...) that lives on the stack
+	// Represents a reference to a lua object (table, func, etc...) that lives on the Regsitry
 	class LuaObject
 	{
 	public:

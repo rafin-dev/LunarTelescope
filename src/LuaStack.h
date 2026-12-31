@@ -58,10 +58,8 @@ namespace LT {
 		[[nodiscard]] static LuaStack* create_stack_manager_for_state(lua_State* state);
 		[[nodiscard]] static LuaStack* get_stack(lua_State* state);
 
-		[[nodiscard]] bool can_safely_close() const noexcept { return m_DependantObjectsCount == 0 && get_count_over_clean() == 0; }
+		[[nodiscard]] bool can_safely_close() const noexcept { return m_DependantObjectsCount == 0; }
 		[[nodiscard]] int32_t get_dependant_count() const noexcept { return m_DependantObjectsCount; }
-		// Returns the number of stack items that are not LuaObject "anchors"
-		[[nodiscard]] inline int get_count_over_clean() const noexcept { return lua_gettop(m_State) - m_DependObjStackPos.size(); }
 
 		void new_state_ref() noexcept { m_DependantObjectsCount += 1; }
 		void delete_state_ref() noexcept { m_DependantObjectsCount -= 1; }
@@ -113,9 +111,6 @@ namespace LT {
 
 		void pop_from_stack(int32_t count);
 
-		// Should only be used after catching an exception
-		void clean_stack();
-
 		template<LuaType T>
 		[[nodiscard]] std::optional<T> get_from_stack(int32_t idx) noexcept;
 		[[nodiscard]] LuaValue get_value_from_stack(int32_t idx) noexcept;
@@ -150,22 +145,12 @@ namespace LT {
 
 		LuaStack(lua_State* state);
 
-		// Throws if something is trying to access invalid stack positions
-		// Should only happen if there's an error in LunarTelescope
-		inline void check_idx(int32_t idx) const
-		{
-			if (idx > get_count_over_clean())
-			{
-				throw std::invalid_argument(std::format("{} is out of usable stack bounds", idx));
-			}
-		}
-
 		lua_State* m_State = nullptr;
 
 		// Number of valid StateRefs, Tables, etc...
 		int32_t m_DependantObjectsCount = 0;
 
-		// Used by living LuaTables, LuaFunctions, etc... to keep track of their lua objects on the stack
+		// Used by living LuaTables, LuaFunctions, etc... to keep track of their lua objects on the registry
 		std::unordered_map<intptr_t, int> m_DependObjStackPos;
 
 		// Associates the index given by MetaIndex<T> with the name of the metatable
@@ -311,8 +296,6 @@ namespace LT {
 	template<LuaType T>
 	std::optional<T> LuaStack::get_from_stack(int32_t idx) noexcept
 	{
-		check_idx(idx);
-
 		std::optional<T> result = std::nullopt;
 		if constexpr (std::is_same<T, bool>::value)
 		{
@@ -430,8 +413,6 @@ namespace LT {
 	template<LuaType type>
 	bool LuaStack::check_type(int32_t idx) const noexcept
 	{
-		check_idx(idx);
-
 		if constexpr (std::is_same<type, LuaNil>::value)
 		{
 			return lua_isnil(m_State, idx);

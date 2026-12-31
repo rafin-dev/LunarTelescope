@@ -119,7 +119,7 @@ namespace LT {
 	{
 		// Compares the before and after of the stack to count the number of values returned
 		// -1 to account for the function alredy pushed into the stack
-		int beforeCount = get_count_over_clean() - 1;
+		int beforeCount = lua_gettop(m_State) - 1;
 
 		for (auto& arg : args)
 		{
@@ -131,7 +131,7 @@ namespace LT {
 			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
 
-		uint32_t retCount = get_count_over_clean() - beforeCount;
+		uint32_t retCount = lua_gettop(m_State) - beforeCount;
 		if (retCount == 0)
 		{
 			return LuaNil();
@@ -187,19 +187,14 @@ namespace LT {
 			throw std::logic_error("Stack object has alredy been registered");
 		}
 
-		// Put copy of top object into place
+		lua_gettop(m_State);
+		// luaL_ref pops the value, but this function should leave it in the same state
+		// So we create a copy
 		lua_pushvalue(m_State, -1);
-		lua_insert(m_State, -get_count_over_clean());
-
-		for (auto& ite : m_DependObjStackPos)
-		{
-			ite.second -= 1;
-		}
-		m_DependObjStackPos.insert(std::pair(key, -1));
+		m_DependObjStackPos.insert(std::pair(key, luaL_ref(m_State, LUA_REGISTRYINDEX)));
+		lua_gettop(m_State);
 
 		m_DependantObjectsCount += 1;
-
-		lua_checkstack(m_State, LUA_MINSTACK);
 	}
 
 	void LuaStack::remove_stack_object(intptr_t key)
@@ -210,17 +205,7 @@ namespace LT {
 			throw std::logic_error("Stack object has not been registered");
 		}
 
-		int idx = ite->second;
-		m_DependObjStackPos.erase(key);
-
-		for (auto& rest : m_DependObjStackPos)
-		{
-			if (rest.second < idx)
-			{
-				rest.second += 1;
-			}
-		}
-		lua_remove(m_State, idx - get_count_over_clean());
+		luaL_unref(m_State, LUA_REGISTRYINDEX, ite->second);
 
 		m_DependantObjectsCount -= 1;
 	}
@@ -240,7 +225,7 @@ namespace LT {
 			throw std::logic_error("Stack object has not been registered");
 		}
 		
-		lua_pushvalue(m_State, ite->second - get_count_over_clean());
+		lua_rawgeti(m_State, LUA_REGISTRYINDEX, ite->second);
 	}
 
 	void LuaStack::push_value_to_stack(const LuaValue& value)
@@ -299,8 +284,6 @@ namespace LT {
 
 	LuaValue LuaStack::get_value_from_stack(int32_t idx) noexcept
 	{
-		check_idx(idx);
-
 		auto type = lua_type(m_State, idx);
 		switch (type)
 		{
@@ -340,17 +323,12 @@ namespace LT {
 
 	void LuaStack::pop_from_stack(int32_t count)
 	{
-		if (count < 0 || count > get_count_over_clean())
+		if (count < 0)
 		{
 			throw std::logic_error(std::format("{} is not a valid amount to pop from stack", count));
 		}
 
 		lua_pop(m_State, count);
-	}
-
-	void LuaStack::clean_stack()
-	{
-		lua_pop(m_State, get_count_over_clean());
 	}
 
 	void LuaStack::register_func(const std::string& name, lua_CFunction func) noexcept
