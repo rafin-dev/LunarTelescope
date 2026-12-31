@@ -17,6 +17,7 @@ namespace LT {
 		LuaV_String,
 		LuaV_Table,
 		LuaV_Func,
+		LuaV_UserData,
 		LuaV_List,
 	};
 
@@ -90,6 +91,7 @@ namespace LT {
 			std::string,
 			LuaTable,
 			LuaFunction,
+			LuaUserData,
 			LuaValueList
 		> m_Value = LuaNil();
 	};
@@ -160,6 +162,10 @@ namespace LT {
 		{
 			return std::holds_alternative<LuaFunction>(m_Value);
 		}
+		else if constexpr (std::is_same_v<T, LuaUserData>)
+		{
+			return std::holds_alternative<LuaUserData>(m_Value);
+		}
 		else if constexpr (std::is_same_v<T, LuaValueList>)
 		{
 			return std::holds_alternative<LuaValueList>(m_Value);
@@ -210,6 +216,20 @@ namespace LT {
 			if (is_type<LuaTable>())
 			{
 				return std::get<LuaTable>(m_Value);
+			}
+		}
+		else if constexpr (std::is_same_v<T, LuaFunction>)
+		{
+			if (is_type<LuaFunction>())
+			{
+				return std::get<LuaFunction>(m_Value);
+			}
+		}
+		else if constexpr (std::is_same_v<T, LuaUserData>)
+		{
+			if (is_type<LuaUserData>())
+			{
+				return std::get<LuaUserData>(m_Value);
 			}
 		}
 		else if constexpr (std::is_same_v<T, LuaValueList>)

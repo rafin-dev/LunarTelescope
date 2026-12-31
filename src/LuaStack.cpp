@@ -96,7 +96,7 @@ namespace LT {
 	{
 		if (luaL_loadstring(m_State, code.c_str()))
 		{
-			return get_from_stack<std::string>(-1).value();
+			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
 
 		return std::move(call_top_of_stack_with_value({}));
@@ -108,7 +108,7 @@ namespace LT {
 		if (!check_type<LuaFunction>(-1))
 		{
 			pop_from_stack(1);
-			return std::format("{} is not a function", name);
+			return std::unexpected(std::format("{} is not a function", name));
 		}
 
 		return std::move(call_top_of_stack_with_value(std::move(args)));
@@ -266,8 +266,10 @@ namespace LT {
 			value.copy<LuaTable>().push_to_stack();
 			break;
 		case LT::LuaV_Func:
-			// TODO:
-			throw std::logic_error("Cannot push functions yet");
+			value.copy<LuaFunction>().push_to_stack();
+			break;
+		case LT::LuaV_UserData:
+			value.copy<LuaUserData>().push_to_stack();
 			break;
 		case LT::LuaV_List:
 			for (auto& v : value.copy<LuaValueList>())
@@ -281,6 +283,16 @@ namespace LT {
 			throw std::runtime_error("LuaValue was in a invalid state");
 			break;
 		}
+	}
+
+	template<typename T>
+	inline static T&& get_luaobj_from_stack(lua_State* state, LuaStack* stack, int32_t idx)
+	{
+		static_assert(std::derived_from<T, LuaObject>, "T is not a LuaObject");
+		lua_pushvalue(state, idx);
+		T obj = T(stack);
+		stack->pop_from_stack(1);
+		return std::move(obj);
 	}
 
 	LuaValue LuaStack::get_value_from_stack(int32_t idx) noexcept
@@ -303,14 +315,19 @@ namespace LT {
 		case LUA_TSTRING:
 			return std::string(lua_tostring(m_State, idx));
 
+		case LUA_TTABLE:
+			return get_luaobj_from_stack<LuaTable>(m_State, this, idx);
+
 		case LUA_TFUNCTION:
-			[[fallthrough]];
+			return get_luaobj_from_stack<LuaFunction>(m_State, this, idx);
+
 		case LUA_TUSERDATA:
-			[[fallthrough]];
+			return get_luaobj_from_stack<LuaUserData>(m_State, this, idx);
+
 		case LUA_TTHREAD:
 			[[fallthrough]];
 		case LUA_TLIGHTUSERDATA:
-			throw std::logic_error("Uninplemented");
+			return LuaNil();
 
 		default:
 			break;

@@ -52,6 +52,8 @@ namespace LT {
 	class LuaTable : public LuaObject
 	{
 	public:
+		LuaTable(LuaStack* stack);
+
 		LuaTable() = default;
 		LuaTable(const LuaTable& table) noexcept;
 		LuaTable& operator=(const LuaTable& table) noexcept;
@@ -70,7 +72,6 @@ namespace LT {
 		void set_field(const K& key, const V& value);
 
 	private:
-		LuaTable(LuaStack* stack);
 
 		friend class LuaState;
 		friend class LuaStack;
@@ -79,6 +80,8 @@ namespace LT {
 	class LuaFunction : public LuaObject
 	{
 	public:
+		LuaFunction(LuaStack* stack);
+
 		LuaFunction() = default;
 		LuaFunction(const LuaFunction& func) noexcept;
 		LuaFunction& operator=(const LuaFunction& func) noexcept;
@@ -98,7 +101,6 @@ namespace LT {
 		[[nodiscard]] LuaReturn<LuaValue> operator()(std::initializer_list<LuaValue> args = {}) const;
 
 	private:
-		LuaFunction(LuaStack* stack);
 
 		friend class LuaState;
 		friend class LuaStack;
@@ -107,6 +109,8 @@ namespace LT {
 	class LuaUserData : public LuaObject
 	{
 	public:
+		LuaUserData(LuaStack* stack);
+
 		LuaUserData() = default;
 		LuaUserData(const LuaUserData& data) noexcept;
 		LuaUserData& operator=(const LuaUserData& data) noexcept;
@@ -127,7 +131,6 @@ namespace LT {
 		}
 
 	private:
-		LuaUserData(LuaStack* stack);
 
 		friend class LuaState;
 		friend class LuaStack;

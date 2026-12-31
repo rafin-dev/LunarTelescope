@@ -34,7 +34,7 @@ namespace LT {
 		template<LuaType R, LuaType... ARGS>
 		[[nodiscard]] LuaReturn<R> call_func(const std::string& name, const ARGS&... args) noexcept;
 		template<LuaType... ARGS>
-		void call_func_no_ret(const std::string& name, const ARGS&... args) noexcept;
+		LuaReturn<LuaNil> call_func_ignore_ret(const std::string& name, const ARGS&... args) noexcept;
 
 		[[nodiscard]] LuaReturn<LuaValue> call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args = {}) noexcept;
 
@@ -168,9 +168,9 @@ namespace LT {
 	}
 
 	template<LuaType ...ARGS>
-	void LuaState::call_func_no_ret(const std::string& name, const ARGS&... args) noexcept
+	LuaReturn<LuaNil> LuaState::call_func_ignore_ret(const std::string& name, const ARGS&... args) noexcept
 	{
-		m_Stack->call_func_no_ret(name, args...);
+		return std::move(m_Stack->call_func_no_ret(name, args...));
 	}
 
 	template<LuaType T>

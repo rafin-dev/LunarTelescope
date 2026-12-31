@@ -67,7 +67,7 @@ namespace LT {
 		template<typename R, LuaTypeOrValue... ARGS>
 		[[nodiscard]] LuaReturn<R> call_func(const std::string& name, const ARGS&... args);
 		template<LuaTypeOrValue... ARGS>
-		void call_func_no_ret(const std::string& name, const ARGS&... args);
+		LuaReturn<LuaNil> call_func_no_ret(const std::string& name, const ARGS&... args);
 
 		// Used for functions that return more than 1 type of value or more than 1 value
 		[[nodiscard]] LuaReturn<LuaValue> call_func_with_value(const std::string& name, std::initializer_list<LuaValue> args);
@@ -76,7 +76,7 @@ namespace LT {
 		[[nodiscard]] LuaReturn<R> call_top_of_stack(const ARGS&... args);
 
 		template<LuaTypeOrValue... ARGS>
-		void call_top_of_stack_no_ret(const ARGS&... args);
+		LuaReturn<LuaNil> call_top_of_stack_no_ret(const ARGS&... args);
 
 		[[nodiscard]] LuaReturn<LuaValue> call_top_of_stack_with_value(std::initializer_list<LuaValue> args);
 
@@ -176,16 +176,17 @@ namespace LT {
 	}
 
 	template<LuaTypeOrValue ...ARGS>
-	void LuaStack::call_func_no_ret(const std::string& name, const ARGS&... args)
+	LuaReturn<LuaNil> LuaStack::call_func_no_ret(const std::string& name, const ARGS&... args)
 	{
 		push_from_global(name);
 		if (!check_type<LuaFunction>(-1))
 		{
 			pop_from_stack(1);
-			throw std::logic_error(std::format("{} is not a function", name));
+			return std::unexpected(std::format("{} is not a function", name));
 		}
 
 		call_top_of_stack_no_ret(args...);
+		return LuaNil();
 	}
 
 	template<LuaType R, LuaTypeOrValue ...ARGS>
@@ -213,7 +214,7 @@ namespace LT {
 	}
 
 	template<LuaTypeOrValue ...ARGS>
-	void LuaStack::call_top_of_stack_no_ret(const ARGS&... args)
+	LuaReturn<LuaNil> LuaStack::call_top_of_stack_no_ret(const ARGS&... args)
 	{
 		([&]
 		{
@@ -222,8 +223,10 @@ namespace LT {
 
 		if (lua_pcall(m_State, sizeof...(ARGS), 0, 0) != LUA_OK)
 		{
-			throw std::runtime_error(*get_from_stack<std::string>(-1));
+			return std::unexpected(get_from_stack<std::string>(-1).value());
 		}
+
+		return LuaNil();
 	}
 
 	template<LuaType T>
